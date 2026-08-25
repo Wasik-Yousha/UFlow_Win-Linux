@@ -1,0 +1,237 @@
+using System.Threading.Channels;
+using UFlow.Core.Audio;
+using UFlow.Core.Hooking;
+using UFlow.Core.Injection;
+using UFlow.Core.Speech;
+using UFlow.Win32;
+
+namespace UFlow.Core;
+
+/// <summary>Everything the tray (and later the HUD) reports about the agent.</summary>
+public sealed record AgentStatus(
+    DictationPhase Phase,
+    EngineState Engine,
+    int ModelDownloadPercent,
+    bool ModelOnDisk,
+    string? LastError)
+{
+    public override string ToString()
+    {
+        var line = Phase switch
+        {
+            DictationPhase.Idle => "Ready",
+            DictationPhase.Recording => "Recording",
+            DictationPhase.Transcribing => "Transcribing",
+            _ => "Unknown",
+        };
+        return $"{line} · engine={Engine} · model={(ModelOnDisk ? "on disk" : $"downloading {ModelDownloadPercent}%")}"
+               + (LastError is null ? "" : $" · last error: {LastError}");
+    }
+}
+
+/// <summary>
+/// Coordinates one dictation session end-to-end:
+/// toggle → capture → stop → decode → paste, with guards so a rapid
+/// double-tap can never corrupt a session.
+///
+/// All transitions happen on ONE worker loop consuming hook pings; the hook
+/// thread only ever writes to a channel and returns.
+/// </summary>
+public sealed class SessionController : IDisposable
+{
+    private readonly AudioCaptureService _audio = new();
+    private readonly ClipboardPaster _paster = new();
+    private readonly ParakeetEngine _engine;
+    private readonly Channel<byte> _toggles;
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private readonly object _stateLock = new();
+    private DictationPhase _phase = DictationPhase.Idle;
+    private IntPtr _foregroundAtStart;
+    private Task _inFlight = Task.CompletedTask;
+    private string? _lastError;
+    private int _downloadPercent;
+
+    /// <summary>Fired on state changes; handlers must be cheap.</summary>
+    public event Action<AgentStatus>? StatusChanged;
+
+    public SessionController(ParakeetEngine engine)
+    {
+        _engine = engine;
+        _toggles = Channel.CreateUnbounded<byte>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = true,
+        });
+        _audio.LevelChanged += level => { /* consumed by HUD in a later phase */ };
+    }
+
+    public void AttachToHook(KeyboardHook hook) => StartToggleLoop(hook.ToggleReader);
+
+    private void StartToggleLoop(ChannelReader<byte> reader)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var _ in reader.ReadAllAsync(_lifetime.Token))
+                    HandleToggle();
+            }
+            catch (OperationCanceledException) { }
+        }, _lifetime.Token);
+    }
+
+    /// <summary>Manual start/stop for tests and future window controls.</summary>
+    public void ToggleNow() => _toggles.Writer.TryWrite(1);
+
+    private void HandleToggle()
+    {
+        lock (_stateLock)
+        {
+            switch (_phase)
+            {
+                case DictationPhase.Idle:
+                    BeginRecording();
+                    break;
+
+                case DictationPhase.Recording:
+                    BeginStopAndTranscribe();
+                    break;
+
+                case DictationPhase.Transcribing:
+                    // A tap during decode is ignored: no corruption, no queue of
+                    // stale sessions. Logged as an event only.
+                    Log.Info("session", "toggle ignored while transcribing");
+                    break;
+            }
+            PublishStatus();
+        }
+    }
+
+    private void BeginRecording()
+    {
+        // Snapshot where the words should land BEFORE anything else.
+        _foregroundAtStart = NativeMethods.GetForegroundWindow();
+        try
+        {
+            _audio.Start(); // instant; model work waits until stop
+            _phase = DictationPhase.Recording;
+            Log.Info("session", "recording");
+        }
+        catch (MicUnavailableException)
+        {
+            _phase = DictationPhase.Idle;
+            SetError("No microphone found. Plug one in or pick it in Windows sound settings.");
+        }
+    }
+
+    private void BeginStopAndTranscribe()
+    {
+        _phase = DictationPhase.Transcribing;
+        Log.Info("session", "stop requested");
+
+        _inFlight = Task.Run(async () =>
+        {
+            try
+            {
+                var samples = _audio.Stop();
+                if (samples.Length < 1600 / 2) // < ~50 ms: treat as empty tap
+                {
+                    Log.Info("session", "empty dictation; touching nothing");
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
+
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+                await _engine.EnsureReadyAsync(cts.Token);
+
+                var text = await _engine.DecodeAsync(samples, cts.Token);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    Log.Info("session", "transcript empty; no paste, no clipboard change");
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
+
+                var result = _paster.Paste(text, _foregroundAtStart);
+                Log.Info("session", $"paste result={result}");
+                SetError(null);
+                Finish(DictationPhase.Idle);
+            }
+            catch (OperationCanceledException)
+            {
+                Finish(DictationPhase.Idle);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("session", $"failed: {ex.GetType().Name}");
+                SetError(Friendly(ex));
+                try { _audio.Stop(); } catch { }
+                Finish(DictationPhase.Idle);
+            }
+        });
+    }
+
+    private static string Friendly(Exception ex) => ex switch
+    {
+        MicUnavailableException m => m.Message,
+        HttpRequestException => "Could not reach the model server. Check your internet connection and retry.",
+        InvalidOperationException ioe when ex.Message.Contains("HTTP") => ex.Message,
+        _ => "Dictation failed this time. Try again.",
+    };
+
+    private void Finish(DictationPhase phase)
+    {
+        lock (_stateLock)
+        {
+            _phase = phase;
+            PublishStatus();
+        }
+    }
+
+    private void SetError(string? message)
+    {
+        _lastError = message;
+        if (message is not null)
+            StatusChanged?.Invoke(Snapshot());
+    }
+
+    public AgentStatus Snapshot()
+    {
+        var pct = 0;
+        if (!_engine.ModelOnDisk())
+        {
+            // Best-effort live percent while downloading.
+            pct = _downloadPercent;
+        }
+        return new AgentStatus(_phase, _engine.State, pct, _engine.ModelOnDisk(), _lastError);
+    }
+
+    private volatile bool _publishScheduled;
+
+    private void PublishStatus()
+    {
+        if (_publishScheduled) return;
+        _publishScheduled = true;
+        Task.Delay(50).ContinueWith(_ =>
+        {
+            _publishScheduled = false;
+            StatusChanged?.Invoke(Snapshot());
+        });
+    }
+
+    /// <summary>Lets the downloader feed live percentages into status.</summary>
+    public void ReportDownloadProgress(int percent)
+    {
+        Interlocked.Exchange(ref _downloadPercent, percent);
+        PublishStatus();
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        try { _inFlight.Wait(1500); } catch { }
+        _audio.Dispose();
+        _lifetime.Dispose();
+    }
+}

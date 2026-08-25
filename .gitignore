@@ -1,0 +1,10 @@
+bin/
+obj/
+.tools/
+.dotnet-home/
+.nuget/
+handoff/
+*.zip
+*.user
+.DS_Store
+windows-starter-kit/

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure, platform-neutral logic. Must stay free of any P/Invoke so the
+       unit tests can run on the build machine (macOS) as well as Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>UFlow.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

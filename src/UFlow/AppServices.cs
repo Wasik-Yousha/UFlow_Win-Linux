@@ -1,0 +1,111 @@
+using System.Threading;
+using UFlow.Core;
+using UFlow.Core.Hooking;
+using UFlow.Core.Speech;
+using UFlow.Platform;
+using UFlow.UI.Tray;
+
+namespace UFlow;
+
+/// <summary>
+/// Composition root: builds the agent from its parts and owns their lifetime.
+/// Kept as a plain class (no DI framework) on purpose — the dependency graph
+/// is small and explicit.
+/// </summary>
+public sealed class AppServices : IDisposable
+{
+    private readonly App _app;
+    private readonly AppPaths _paths;
+    private readonly ParakeetEngine _engine;
+    private readonly SessionController _session;
+    private readonly TriggerStateMachine _machine = new(); // Right-Ctrl + Y, toggle
+    private readonly KeyboardHook _hook;
+    private readonly TrayService _tray;
+    private readonly CancellationTokenSource _lifetimeCts = new();
+
+    public AppServices(App app, SingleInstance instance)
+    {
+        _app = app;
+        _paths = AppPaths.CreateDefault();
+        _paths.EnsureDirectories();
+
+        Log.Init(_paths);
+
+        _engine = new ParakeetEngine(_paths.ParakeetDir);
+        _session = new SessionController(_engine);
+        _hook = new KeyboardHook(_machine);
+        _tray = new TrayService(_session, quit: () => Quit());
+
+        Instance = instance;
+    }
+
+    public SingleInstance Instance { get; }
+
+    /// <summary>Call once on the UI thread after the framework is ready.</summary>
+    public void Start()
+    {
+        _tray.Attach();
+        if (!Instance.IsPrimary)
+            _tray.ShowAlreadyRunningNotice();
+        Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
+
+        _session.AttachToHook(_hook);
+        _hook.Start();
+        Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
+
+        _ = PreflightModelAsync();
+    }
+
+    /// <summary>
+    /// Quiet first-run model download: starts immediately when artifacts are
+    /// missing so the user's first dictation isn't slow. The recognizer itself
+    /// still pages in lazily at first use (idle-RAM bar). No popups; progress
+    /// lives only in the tray tooltip.
+    /// </summary>
+    private async Task PreflightModelAsync()
+    {
+        if (_engine.ModelOnDisk())
+        {
+            Log.Info("model", "artifacts already present");
+            return;
+        }
+        try
+        {
+            var downloader = new FirstRunModelDownloader(_paths.ParakeetDir);
+            downloader.Progress += p => _session.ReportDownloadProgress(p.Percent);
+            Log.Info("model", $"first-run download started (~{ModelManifest.TotalBytes / 1_000_000} MB)");
+            await downloader.EnsureModelAsync(_lifetimeCts.Token);
+            _session.ReportDownloadProgress(100);
+            Log.Info("model", "first-run download finished");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Error("model", $"download failed: {ex.GetType().Name}: {ex.Message}");
+            // Surfaced through status; retry happens automatically at next use.
+        }
+    }
+
+    public void Quit()
+    {
+        Log.Info("app", "quit requested");
+        try
+        {
+            _lifetimeCts.Cancel();
+            _hook.Dispose();
+            _session.Dispose();
+            _engine.Dispose();
+            _tray.Dispose();
+            Dispose();
+        }
+        finally
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(App.Exit);
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetimeCts.Dispose();
+    }
+}
