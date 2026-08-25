@@ -1,8 +1,10 @@
 using System.Threading;
+using Avalonia.Threading;
 using UFlow.Core;
 using UFlow.Core.Hooking;
 using UFlow.Core.Speech;
 using UFlow.Platform;
+using UFlow.UI.Hud;
 using UFlow.UI.Tray;
 
 namespace UFlow;
@@ -21,6 +23,7 @@ public sealed class AppServices : IDisposable
     private readonly TriggerStateMachine _machine = new(); // Right-Ctrl + Y, toggle
     private readonly KeyboardHook _hook;
     private readonly TrayService _tray;
+    private readonly HudWindow _hud;
     private readonly CancellationTokenSource _lifetimeCts = new();
 
     public AppServices(App app, SingleInstance instance)
@@ -35,6 +38,7 @@ public sealed class AppServices : IDisposable
         _session = new SessionController(_engine);
         _hook = new KeyboardHook(_machine);
         _tray = new TrayService(_session, quit: () => Quit());
+        _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
 
         Instance = instance;
     }
@@ -52,6 +56,24 @@ public sealed class AppServices : IDisposable
         _session.AttachToHook(_hook);
         _hook.Start();
         Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
+
+        // HUD follows session phases; mic levels marshal to the UI thread.
+        _session.PhaseChanged += phase => Dispatcher.UIThread.Post(() =>
+        {
+            switch (phase)
+            {
+                case DictationPhase.Recording:
+                    _hud.ShowForRecording(_session.RecordingStartedAt ?? DateTimeOffset.UtcNow);
+                    break;
+                case DictationPhase.Transcribing:
+                    _hud.ShowTranscribing();
+                    break;
+                default:
+                    _hud.HideBar();
+                    break;
+            }
+        });
+        _session.MicLevel += level => Dispatcher.UIThread.Post(() => _hud.PushLevel(level));
 
         _ = PreflightModelAsync();
     }
@@ -96,6 +118,7 @@ public sealed class AppServices : IDisposable
             _session.Dispose();
             _engine.Dispose();
             _tray.Dispose();
+            Dispatcher.UIThread.Post(() => _hud.Close());
             Dispose();
         }
         finally

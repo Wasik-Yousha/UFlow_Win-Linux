@@ -72,6 +72,31 @@ internal static partial class NativeMethods
     [DllImport("kernel32.dll")]
     internal static extern uint GetCurrentThreadId();
 
+    // ---------- Window placement / styles (HUD) ----------
+    internal const int GwlExStyle = -20;
+    internal const long WsExNoactivate = 0x08000000;
+    internal const long WsExToolWindow = 0x00000080;
+    internal const long WsExTopmost = 0x00000008;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetWindowLongPtrW(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr SetWindowLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
     // ---------- Foreground window / elevation ----------
     [DllImport("user32.dll")]
     internal static extern IntPtr GetForegroundWindow();

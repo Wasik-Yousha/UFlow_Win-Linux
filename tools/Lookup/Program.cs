@@ -23,7 +23,6 @@ using var mlc = new MetadataLoadContext(new PathAssemblyResolver(paths));
 string[] wanted =
 {
     "ShutdownMode", "TrayIcon", "NativeMenuItem",
-    "WdlResamplingSampleProvider", "WasapiCapture",
     "Screen",
 };
 foreach (var asmPath in targets)

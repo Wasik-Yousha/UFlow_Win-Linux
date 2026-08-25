@@ -55,6 +55,16 @@ public sealed class SessionController : IDisposable
     /// <summary>Fired on state changes; handlers must be cheap.</summary>
     public event Action<AgentStatus>? StatusChanged;
 
+    /// <summary>Phase transitions, raised synchronously on the session loop.
+    /// Handlers must not block (the HUD marshals to the UI thread itself).</summary>
+    public event Action<DictationPhase>? PhaseChanged;
+
+    /// <summary>Live mic level 0..1 (~30 Hz) while recording; capture thread.</summary>
+    public event Action<float>? MicLevel;
+
+    /// <summary>When the current recording started; null when idle.</summary>
+    public DateTimeOffset? RecordingStartedAt { get; private set; }
+
     public SessionController(ParakeetEngine engine)
     {
         _engine = engine;
@@ -63,7 +73,7 @@ public sealed class SessionController : IDisposable
             SingleReader = true,
             SingleWriter = true,
         });
-        _audio.LevelChanged += level => { /* consumed by HUD in a later phase */ };
+        _audio.LevelChanged += level => MicLevel?.Invoke(level);
     }
 
     public void AttachToHook(KeyboardHook hook) => StartToggleLoop(hook.ToggleReader);
@@ -116,7 +126,9 @@ public sealed class SessionController : IDisposable
         {
             _audio.Start(); // instant; model work waits until stop
             _phase = DictationPhase.Recording;
+            RecordingStartedAt = DateTimeOffset.UtcNow;
             Log.Info("session", "recording");
+            RaisePhase(DictationPhase.Recording);
         }
         catch (MicUnavailableException)
         {
@@ -129,6 +141,7 @@ public sealed class SessionController : IDisposable
     {
         _phase = DictationPhase.Transcribing;
         Log.Info("session", "stop requested");
+        RaisePhase(DictationPhase.Transcribing);
 
         _inFlight = Task.Run(async () =>
         {
@@ -185,8 +198,16 @@ public sealed class SessionController : IDisposable
         lock (_stateLock)
         {
             _phase = phase;
+            if (phase == DictationPhase.Idle)
+                RecordingStartedAt = null;
+            RaisePhase(phase);
             PublishStatus();
         }
+    }
+
+    private void RaisePhase(DictationPhase phase)
+    {
+        try { PhaseChanged?.Invoke(phase); } catch (Exception ex) { Log.Warn("session", $"phase handler error: {ex.GetType().Name}"); }
     }
 
     private void SetError(string? message)

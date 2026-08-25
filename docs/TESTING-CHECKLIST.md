@@ -1,12 +1,11 @@
-# UFlow for Windows — Phase 1 Core (handoff build)
+# UFlow for Windows — testing checklist (Phase 1 core + Phase 2 HUD)
 
 Tray-only dictation agent: press **Right-Ctrl + Y**, talk, press again — your
 words land where your cursor was. Everything runs on-device. No account, no
 subscription, no telemetry.
 
-This is **Phase 1 of 5** from `WINDOWS-UFLOW-BUILD-PROMPT.md`: the seamless
-core. No recorder bar yet (Phase 2), no history/dictionary UI yet (Phase 3),
-no boombox skin yet (Phase 4), no installer yet (Phase 5).
+Covers **Phases 1–2** from `WINDOWS-UFLOW-BUILD-PROMPT.md`. Still to come:
+history/dictionary UI (Phase 3), boombox skin (Phase 4), installer (Phase 5).
 
 ---
 
@@ -35,7 +34,7 @@ Windows machine. Includes the sherpa-onnx speech runtime
 Subsequent launches skip the download entirely. After the model is downloaded,
 the app makes **zero network calls**, ever.
 
-## Acceptance checklist (contract §6, Phase 1)
+## Acceptance checklist (contract §6, Phases 1–2)
 
 Test these on the Windows machine:
 
@@ -56,17 +55,33 @@ Test these on the Windows machine:
       keeps working.
 - [ ] Tray menu: Check state shows live status; Quit ends the agent cleanly.
 
+### Phase 2 — recorder HUD
+
+- [ ] Pressing Right-Ctrl+Y shows a small dark bar at the bottom-center of the
+      screen you're looking at (multi-monitor: it follows the foreground app).
+- [ ] While talking: red REC lamp blinks, waveform bars move with your voice,
+      MM:SS counter counts up.
+- [ ] Press again → bar switches to amber "transcribing…", then disappears
+      when the text lands.
+- [ ] The bar NEVER steals focus: keep typing in another app's text field,
+      start a dictation, finish — your cursor never jumped, no keystrokes lost.
+- [ ] The bar does not appear in Alt-Tab or the taskbar; clicking where it was
+      doesn't focus it.
+- [ ] Empty tap-tap shows the bar only for a blink and pastes nothing.
+
 ## Logs & diagnostics
 
 - Event log (never contains dictated words):
   `%LOCALAPPDATA%\UFlow\logs\uflow.log`
-- Built-in logic self-test, from a normal cmd.exe in the app folder:
+- Built-in diagnostics, from a normal cmd.exe in the app folder:
 
   ```
   UFlow.exe --self-check
   ```
 
-  Prints PASS/FAIL lines; exit code 0 = all good.
+  Runs the pure-logic battery PLUS Windows-side checks: sherpa-onnx native
+  DLL loading, microphone enumeration, model artifact status. Exit code 0 =
+  all good.
 
 - Disable launch-at-login registration for a test run:
   set environment variable `UFLOW_NO_AUTOSTART=1` before launching.
@@ -77,8 +92,8 @@ Test these on the Windows machine:
   start, ON by default per contract. Remove it there if you don't want it.
 - "Open UFlow" and "Settings" menu items are visible placeholders until
   Phases 3–4 deliver those surfaces.
-- No sounds yet (Phase 4 ports SoundKit); no HUD/recorder bar yet (Phase 2);
-  dictionary correction applies from Phase 3.
+- No sounds yet (Phase 4 ports SoundKit); the HUD uses functional placeholder
+  colors until the token port; dictionary correction applies from Phase 3.
 - Model quality: Premium (Parakeet TDT 0.6B v2 int8), English-only, fixed.
 - Uninstall today = delete the app folder + `%LOCALAPPDATA%\UFlow` +
   the `UFlow` Run-key value. (The Phase-5 Inno Setup installer automates this.)
