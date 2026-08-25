@@ -23,8 +23,8 @@ ever makes is the one-time first-run model download.
 
 ## Try it on Windows 10/11 x64
 
-Grab `UFlow-win-x64-phase1.zip` (built artifact — kept out of git on purpose;
-see Releases) or build it yourself:
+Grab the prebuilt zip from this repo's **Releases** page (self-contained — no
+.NET install needed) or build it yourself:
 
 ```powershell
 git clone <this repo>
