@@ -13,6 +13,8 @@ Collect("avalonia", "11.3.20", "net8.0");
 Collect("naudio.core", "2.2.1", "netstandard2.0");
 Collect("naudio.wasapi", "2.2.1", "netstandard2.0");
 Collect("naudio.winmm", "2.2.1", "netstandard2.0");
+Collect("avalonia.win32", "11.3.20", "net8.0");
+Collect("avalonia.skia", "11.3.20", "net8.0");
 
 var packs = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT")!, "packs", "Microsoft.NETCore.App.Ref");
 var paths = new List<string>(targets);
@@ -24,6 +26,7 @@ string[] wanted =
 {
     "ShutdownMode", "TrayIcon", "NativeMenuItem",
     "Screen",
+    "Win32PlatformOptions", "Win32RenderingMode",
 };
 foreach (var asmPath in targets)
 {

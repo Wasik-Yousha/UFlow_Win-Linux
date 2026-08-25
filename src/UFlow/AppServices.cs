@@ -48,7 +48,11 @@ public sealed class AppServices : IDisposable
     /// <summary>Call once on the UI thread after the framework is ready.</summary>
     public void Start()
     {
-        _tray.Attach();
+        // Each surface degrades independently: the hotkey→capture→decode→paste
+        // core must survive any UI-layer problem.
+        try { _tray.Attach(); Log.Info("app", "tray attached"); }
+        catch (Exception ex) { Log.Error("app", $"tray attach failed (continuing): {ex.GetType().Name}: {ex.Message}"); }
+
         if (!Instance.IsPrimary)
             _tray.ShowAlreadyRunningNotice();
         Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
@@ -58,22 +62,27 @@ public sealed class AppServices : IDisposable
         Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
 
         // HUD follows session phases; mic levels marshal to the UI thread.
-        _session.PhaseChanged += phase => Dispatcher.UIThread.Post(() =>
+        try
         {
-            switch (phase)
+            _session.PhaseChanged += phase => Dispatcher.UIThread.Post(() =>
             {
-                case DictationPhase.Recording:
-                    _hud.ShowForRecording(_session.RecordingStartedAt ?? DateTimeOffset.UtcNow);
-                    break;
-                case DictationPhase.Transcribing:
-                    _hud.ShowTranscribing();
-                    break;
-                default:
-                    _hud.HideBar();
-                    break;
-            }
-        });
-        _session.MicLevel += level => Dispatcher.UIThread.Post(() => _hud.PushLevel(level));
+                switch (phase)
+                {
+                    case DictationPhase.Recording:
+                        _hud.ShowForRecording(_session.RecordingStartedAt ?? DateTimeOffset.UtcNow);
+                        break;
+                    case DictationPhase.Transcribing:
+                        _hud.ShowTranscribing();
+                        break;
+                    default:
+                        _hud.HideBar();
+                        break;
+                }
+            });
+            _session.MicLevel += level => Dispatcher.UIThread.Post(() => _hud.PushLevel(level));
+            Log.Info("app", "hud wired");
+        }
+        catch (Exception ex) { Log.Error("app", $"hud wiring failed (continuing): {ex.GetType().Name}"); }
 
         _ = PreflightModelAsync();
     }
