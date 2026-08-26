@@ -71,18 +71,28 @@ internal static class Program
     {
         var detail = ex is null ? "unknown" : $"{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}";
         Log.Error("app", $"FATAL {headline}: {detail}");
+
+        // Put the diagnosis ON the dialog: OS + exception + first stack frames.
+        var frames = string.Join("\n", (ex?.StackTrace ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Take(4));
         FatalErrorDialog.Show(headline,
-            $"{ex?.GetType().Name ?? "Error"}\n\n{ex?.Message}\n\nFull details in:\n{LogPath}");
+            $"{ex?.GetType().Name ?? "Error"}: {ex?.Message}\n\n" +
+            $"Windows: {Environment.OSVersion.VersionString}\n\n" +
+            $"{frames}\n\n" +
+            $"Please send this screenshot and the file:\n{LogPath}");
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            // Explicit rendering fallback chain: never let GPU/compositor
-            // initialization kill startup — Software always works.
+            // Software rendering only: a tray agent + HUD need no GPU, and
+            // this sidesteps ANGLE/OpenGL driver issues on some machines
+            // (EntryPointNotFoundException at startup). Revisit for the
+            // Phase-4 boombox if heavy visuals ever demand it.
             .With(new Win32PlatformOptions
             {
-                RenderingMode = new[] { Win32RenderingMode.AngleEgl, Win32RenderingMode.Software },
+                RenderingMode = new[] { Win32RenderingMode.Software },
             })
             .LogToTrace();
 }

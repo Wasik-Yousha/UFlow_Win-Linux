@@ -10,7 +10,7 @@
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <RootNamespace>UFlow</RootNamespace>
     <AssemblyName>UFlow</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- One-file distribution: everything (managed + native DLLs) bundles
