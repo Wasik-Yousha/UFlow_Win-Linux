@@ -58,6 +58,8 @@ public sealed class AppServices : IDisposable
         Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
 
         _session.AttachToHook(_hook);
+        _hook.StartFailed += reason => Dispatcher.UIThread.Post(() =>
+            _session.ReportHookFailure(reason));
         _hook.Start();
         Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
 

@@ -27,6 +27,10 @@ public sealed class KeyboardHook : IDisposable
     /// <summary>One ping per chord toggle, delivered off the hook thread.</summary>
     public ChannelReader<byte> ToggleReader => _toggles.Reader;
 
+    /// <summary>Raised when the hook could not be installed; the agent stays
+    /// alive and surfaces the reason instead of crashing.</summary>
+    public event Action<string>? StartFailed;
+
     public KeyboardHook(TriggerStateMachine machine)
     {
         _machine = machine;
@@ -53,13 +57,25 @@ public sealed class KeyboardHook : IDisposable
     private void PumpThread()
     {
         _pumpThreadId = NativeMethods.GetCurrentThreadId();
-        // For low-level hooks hMod is ignored but must be valid; the exe module works.
-        var hMod = NativeMethods.GetModuleHandleW(null);
-        _proc = HookProc;
-        _hook = NativeMethods.SetWindowsHookExW(NativeMethods.WhKeyboardLl, _proc, hMod, 0);
+        try
+        {
+            // For low-level hooks hMod is ignored but must be valid; the exe module works.
+            var hMod = NativeMethods.GetModuleHandleW(null);
+            _proc = HookProc;
+            _hook = NativeMethods.SetWindowsHookExW(NativeMethods.WhKeyboardLl, _proc, hMod, 0);
+        }
+        catch (Exception ex)
+        {
+            // A hook failure must degrade gracefully: report, stay alive.
+            Log.Error("hook", $"install failed: {ex.GetType().Name}: {ex.Message}");
+            try { StartFailed?.Invoke(ex.Message); } catch { }
+            return;
+        }
         if (_hook == IntPtr.Zero)
         {
-            Log.Error("hook", $"SetWindowsHookEx failed, error={Marshal.GetLastWin32Error()}");
+            var err = Marshal.GetLastWin32Error();
+            Log.Error("hook", $"SetWindowsHookEx failed, error={err}");
+            try { StartFailed?.Invoke($"Windows refused the keyboard hook (error {err})."); } catch { }
             return;
         }
         Log.Info("hook", "installed (WH_KEYBOARD_LL)");

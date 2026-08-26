@@ -43,7 +43,9 @@ internal static partial class NativeMethods
     internal static extern IntPtr CallNextHookExW(IntPtr hhk, int nCode,
         IntPtr wParam, IntPtr lParam);
 
-    [DllImport("user32.dll", SetLastError = true)]
+    // GetModuleHandleW lives in kernel32, NOT user32 — a wrong module here
+    // surfaced as EntryPointNotFoundException at hook start (fixed in v0.3.2).
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     internal static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
     [DllImport("user32.dll")]

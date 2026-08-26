@@ -94,6 +94,12 @@ public sealed class SessionController : IDisposable
     /// <summary>Manual start/stop for tests and future window controls.</summary>
     public void ToggleNow() => _toggles.Writer.TryWrite(1);
 
+    /// <summary>Keyboard hook could not start: surface it, keep the agent alive.</summary>
+    public void ReportHookFailure(string reason)
+    {
+        SetError($"Keyboard hook could not start: {reason} Dictation is disabled until UFlow is restarted.");
+    }
+
     private void HandleToggle()
     {
         lock (_stateLock)
