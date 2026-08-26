@@ -50,6 +50,7 @@ internal static class Program
                 return 0; // second launch already signaled the primary
 
             App.Instance = instance;
+            App.StartupArgs = args;
             Log.Info("app", "single-instance acquired");
 
             // Contract: runs at login silently. Dev escape hatch via env var.

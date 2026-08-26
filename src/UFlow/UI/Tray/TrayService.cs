@@ -96,6 +96,18 @@ public sealed class TrayService : IDisposable
             _toast?.ShowMessage("UFlow is already running — press Right-Ctrl + Y to dictate."));
     }
 
+    /// <summary>
+    /// One friendly cue on MANUAL launches (not login autostart): confirms the
+    /// agent is alive, since a tray-only app otherwise looks like "nothing
+    /// happened". Still non-activating; auto-dismisses.
+    /// </summary>
+    public void ShowWelcome()
+    {
+        Dispatcher.UIThread.Post(() => _toast?.ShowMessage(
+            "UFlow is running — press Right-Ctrl + Y anywhere to dictate.\n" +
+            "First launch downloads the speech model quietly (see tray tooltip)."));
+    }
+
     /// <summary>Vintage-mic glyph drawn at runtime; placeholder palette until Phase 2.</summary>
     private static WindowIcon DrawMicGlyph()
     {

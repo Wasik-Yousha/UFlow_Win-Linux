@@ -14,7 +14,7 @@ public static class LoginItem
     private const string ValueName = "UFlow";
 
     private static string Command =>
-        $"\"{Environment.ProcessPath}\" {(Environment.GetEnvironmentVariable("UFLOW_DEV_ARGS") ?? string.Empty)}".Trim();
+        $"\"{Environment.ProcessPath}\" --autostart".Trim();
 
     public static bool IsEnabled()
     {

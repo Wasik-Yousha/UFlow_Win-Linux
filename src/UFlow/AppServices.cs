@@ -61,6 +61,11 @@ public sealed class AppServices : IDisposable
         _hook.Start();
         Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
 
+        // Manual launch? Confirm life to the user (autostart stays silent).
+        var isAutostart = App.StartupArgs.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
+        if (!isAutostart)
+            _tray.ShowWelcome();
+
         // HUD follows session phases; mic levels marshal to the UI thread.
         try
         {

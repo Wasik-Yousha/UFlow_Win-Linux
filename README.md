@@ -23,8 +23,9 @@ ever makes is the one-time first-run model download.
 
 ## Try it on Windows 10/11 x64
 
-Grab the prebuilt zip from this repo's **Releases** page (self-contained — no
-.NET install needed) or build it yourself:
+One file, that's the whole app: grab **`UFlow.exe`** (~51 MB) from this repo's
+**Releases** page and double-click it. No installer, no .NET, nothing else.
+Or build it yourself:
 
 ```powershell
 git clone <this repo>

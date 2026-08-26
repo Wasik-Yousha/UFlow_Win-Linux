@@ -11,6 +11,9 @@ public partial class App : Application
     /// <summary>Set by Program before the builder runs.</summary>
     public static SingleInstance Instance { get; set; } = null!;
 
+    /// <summary>Original command line (detects --autostart launches).</summary>
+    public static string[] StartupArgs { get; set; } = Array.Empty<string>();
+
     public static AppServices? Services { get; private set; }
 
     private static IClassicDesktopStyleApplicationLifetime? _lifetime;
