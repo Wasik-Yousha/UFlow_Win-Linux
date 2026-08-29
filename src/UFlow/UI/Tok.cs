@@ -1,4 +1,7 @@
+using System;
+using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
 
 namespace UFlow.UI;
 
@@ -20,6 +23,10 @@ public static class Tok
     /// <summary>Set before any brush is read. Settings drives it, and can be
     /// pinned light or dark independently of the Windows app theme.</summary>
     public static bool IsDark { get; set; }
+
+    /// <summary>The window/taskbar icon, loaded once from the embedded asset.</summary>
+    public static WindowIcon AppIcon { get; } = new(
+        AssetLoader.Open(new Uri("avares://UFlow/Assets/icon.png")));
 
     private static Color Rgb(uint rgb) =>
         Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));

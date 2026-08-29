@@ -15,6 +15,7 @@
     <AssemblyName>UFlow</AssemblyName>
     <Version>0.4.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\Assets\icons\UFlow.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- One-file distribution: everything (managed + native DLLs) bundles
          into UFlow.exe; natives self-extract to %TEMP% on first launch. -->
@@ -35,6 +36,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UFlow.Core\UFlow.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The window/taskbar icon at runtime. Same source as ApplicationIcon
+         above (that one becomes the exe's PE resource; this one is loaded
+         via avares:// so Window.Icon can use it without a loose file). -->
+    <AvaloniaResource Include="..\..\Assets\icons\UFlow-256.png" Link="Assets\icon.png" />
   </ItemGroup>
 
 </Project>

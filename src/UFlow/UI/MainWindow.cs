@@ -49,6 +49,7 @@ public sealed class MainWindow : Window
         _paths = paths;
 
         Title = "UFlow";
+        Icon = Tok.AppIcon;
         Width = Tok.L.WindowMinWidth;
         Height = Tok.L.WindowMinHeight;
         MinWidth = Tok.L.WindowMinWidth;

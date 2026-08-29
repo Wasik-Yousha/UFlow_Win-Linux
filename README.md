@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Assets/icons/UFlow-icon-1024.png" width="88" alt="">
+</p>
+
 <h1 align="center">UFlow for Windows</h1>
 
 Dictation for Windows that looks like a boombox.

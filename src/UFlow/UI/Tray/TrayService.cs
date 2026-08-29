@@ -50,7 +50,7 @@ public sealed class TrayService : IDisposable
 
         _trayIcon = new TrayIcon
         {
-            Icon = DrawMicGlyph(),
+            Icon = Tok.AppIcon,
             ToolTipText = "UFlow — starting…",
             Menu = menu,
             IsVisible = true,
@@ -109,39 +109,6 @@ public sealed class TrayService : IDisposable
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage(
             "UFlow is running — press Right-Ctrl + Y anywhere to dictate.\n" +
             "First launch downloads the speech model quietly (see tray tooltip)."));
-    }
-
-    /// <summary>Vintage-mic glyph drawn at runtime; placeholder palette until Phase 2.</summary>
-    private static WindowIcon DrawMicGlyph()
-    {
-        const double size = 64;
-        var rtb = new RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
-        using (var dc = rtb.CreateDrawingContext())
-        {
-            var bg = new SolidColorBrush(Color.Parse("#1D1D1F"));
-            var cream = new SolidColorBrush(Color.Parse("#EFE7D2"));
-            dc.FillRectangle(bg, new Rect(0, 0, size, size), 14);
-
-            // Capsule body.
-            dc.FillRectangle(cream, new Rect(25, 11, 14, 24), 7);
-            // Cradle arc under the capsule.
-            var arc = new StreamGeometry();
-            using (var ctx = arc.Open())
-            {
-                ctx.BeginFigure(new Point(17, 31), isFilled: false);
-                ctx.ArcTo(new Point(47, 31), new Size(15, 15),
-                    rotationAngle: 0, isLargeArc: false,
-                    SweepDirection.CounterClockwise);
-                ctx.EndFigure(false);
-            }
-            dc.DrawGeometry(null, new Pen(cream, 3, lineCap: PenLineCap.Round), arc);
-            // Stem and base.
-            dc.DrawLine(new Pen(cream, 3, lineCap: PenLineCap.Round),
-                new Point(32, 45), new Point(32, 51));
-            dc.DrawLine(new Pen(cream, 3, lineCap: PenLineCap.Round),
-                new Point(23, 52), new Point(41, 52));
-        }
-        return new WindowIcon(rtb);
     }
 
     public void Dispose()

@@ -33,13 +33,13 @@ jobs:
         shell: pwsh
         run: |
           # A runner has no mic and no model, so the overall exit code is not a
-          # useful gate — but the entry-point line must be PASS. PowerShell
-          # 7.4+ throws on a non-zero exit from a native command by default
-          # (PSNativeCommandUseErrorActionPreference), which would otherwise
-          # fail this step on self-check's exit code alone, defeating the
-          # point of checking only the one line below.
-          $PSNativeCommandUseErrorActionPreference = $false
+          # useful gate — but the entry-point line must be PASS. GitHub Actions'
+          # pwsh shell appends its own `if ($LASTEXITCODE -ne 0) { exit
+          # $LASTEXITCODE }` after every script, so self-check exiting non-zero
+          # (expected here — no mic/model) would fail this step regardless of
+          # the explicit check below, unless LASTEXITCODE is reset first.
           $out = & ./out/UFlow.exe --self-check 2>&1 | Out-String
+          $global:LASTEXITCODE = 0
           Write-Host $out
           if ($out -notmatch 'PASS\s+all Win32 entry points resolve') {
             throw "Win32 entry point check did not pass"
