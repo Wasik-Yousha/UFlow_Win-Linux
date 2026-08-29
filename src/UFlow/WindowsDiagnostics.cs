@@ -82,7 +82,12 @@ internal static class WindowsDiagnostics
                 foreach (var appDir in Directory.GetDirectories(netExtractRoot, "UFlow*"))
                 foreach (var bundleDir in Directory.GetDirectories(appDir))
                 {
-                    var found = Directory.GetFiles(bundleDir, "*.dll").Select(Path.GetFileName);
+                    // Sizes, not just names: a filesystem entry can survive
+                    // while its content is truncated, zeroed, or quarantined
+                    // in place — the previous listing alone couldn't tell
+                    // that apart from a genuinely intact file.
+                    var found = Directory.GetFiles(bundleDir, "*.dll")
+                        .Select(f => $"{Path.GetFileName(f)} ({new FileInfo(f).Length} bytes)");
                     output.WriteLine($"INFO  extracted at {bundleDir}: {string.Join(", ", found)}");
                 }
             }
