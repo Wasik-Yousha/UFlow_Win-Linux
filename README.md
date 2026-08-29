@@ -13,6 +13,8 @@ Press **Right-Ctrl + Y**,   talk,   press it again to STOP. The text lands where
 
 A pixel-faithful port of [UFlow for macOS](https://github.com/Wasik-Yousha/UFlow), rebuilt on .NET 8 + Avalonia 11 with NVIDIA Parakeet TDT 0.6B v2 (int8 ONNX) via sherpa-onnx.
 
+<img src="docs/screenshots/window-light.png" width="820" alt="UFlow's boombox window, light appearance">
+
 ## Status
 
 | Phase | Scope | State |
@@ -33,9 +35,13 @@ The VU needle is real. It reads your actual mic level, with proper ballistics �
 
 Hit `Right-Ctrl`+`Y` anywhere. Say your thing. Hit it again. Your words get typed into whatever you were using — the email, the terminal, the text field. Not the clipboard. Where the cursor actually was.
 
+That's toggle mode, the default. Hold-to-talk is also built in — recording runs only while the chord is physically held, and stops the instant you let go — switch to it by setting `"HotkeyMode": "Hold"` in `%LOCALAPPDATA%\UFlow\settings.json` (same philosophy as the dictionary: a plain, hand-editable file, no settings dialog needed for a two-value switch).
+
 If you'd rather see what you're doing, the tray icon (or **Open UFlow**) opens the boombox: the hardware deck with RECORD/STOP, the VU meter, and the seven-segment counter — then TRANSCRIPTIONS and DICTIONARY below it.
 
 Recordings started from the window go to history instead of being typed somewhere, which is what you want when UFlow itself is focused.
+
+<img src="docs/screenshots/window-dark.png" width="820" alt="UFlow's boombox window, dark appearance">
 
 Light and dark are switchable in **Settings**, independently of Windows.
 
@@ -44,6 +50,8 @@ Light and dark are switchable in **Settings**, independently of Windows.
 Every dictation tool on earth writes **cloud code** when you say *Claude Code*. And *Anthropic* comes out as "anthropic", "entropic", or worse.
 
 So there's a dictionary. You can add a word you want it to know (`Anthropic`), or a correction pair (`cloud code` → `Claude Code`). It does both, and it needs both. Feeding words to the engine before it listens makes it *lean* toward them, but that's a hint, not a promise. The find-and-replace pass afterwards is the part that actually guarantees anything.
+
+<img src="docs/screenshots/dictionary.png" width="820" alt="UFlow's dictionary tab">
 
 The replace pass is fussier than it looks. `Claude Code` also catches `cloudcode`, `Cloud-Code` and `CloudCode`, because these models love gluing words together. But it will never touch `Cloudflare`, or the plain word `cloud`, because it requires the whole phrase. Longest match wins, one pass only, so rules can't cascade into each other and produce nonsense.
 
@@ -143,10 +151,10 @@ Ported from the [macOS UFlow](https://github.com/Wasik-Yousha/UFlow) Swift sourc
 <br>
 
 ```
-src/UFlow.Core/       pure logic: chord state machine, model manifest,
-                      paths, event-only logging, self-check battery,
-                      the dictionary correction engine, transcript
-                      history and settings (all pure, all unit-tested)
+src/UFlow.Core/       pure logic: chord state machine (toggle + hold-to-talk),
+                      model manifest, paths, event-only logging, self-check
+                      battery, the dictionary correction engine, transcript
+                      sanitizer, history and settings (all pure, all unit-tested)
 src/UFlow/            Windows shell: WH_KEYBOARD_LL hook, WASAPI capture,
                       Parakeet engine, first-run downloader, clipboard
                       paste-injection, session controller, tray, HUD
@@ -156,7 +164,7 @@ tests/UFlow.Tests/    cross-platform unit tests (pure logic)
 tools/                API-surface inspection helpers used during development
 scripts/              env bootstrap (build machine), Windows build script
 reference/macos/      the original's Swift sources this ports behavior from
-docs/                 testing checklist & notes
+docs/                 testing checklist, notes, README screenshots
 ```
 
 </details>
@@ -167,6 +175,7 @@ docs/                 testing checklist & notes
 - Audio and transcripts never leave the machine. Ever. There is nothing to send them to.
 - Transcripts are stored only on this machine, as plain JSON you can read or delete: `%LOCALAPPDATA%\UFlow\history.json`. **Delete all** empties it.
 - Logs record events and error codes, never words: `%LOCALAPPDATA%\UFlow\logs\uflow.log`.
+- Every transcript is stripped of control and escape characters before it's saved or pasted — a stray one, from the engine or from a dictionary replacement, could do something clever wherever it lands (terminal emulators especially).
 
 ## What's not there yet
 

@@ -150,4 +150,56 @@ public class TriggerStateMachineTests
         m.OnKey(Y, true, false);  // tap 2 (stop) — 30 ms later in real life
         Assert.Equal(2, t.Count);
     }
+
+    private static (TriggerStateMachine Machine, List<string> Events) MakeHold()
+    {
+        var events = new List<string>();
+        var m = new TriggerStateMachine(mode: HotkeyMode.Hold);
+        m.HoldStarted += () => events.Add("start");
+        m.HoldStopped += () => events.Add("stop");
+        m.ToggleRequested += () => events.Add("toggle"); // must never fire in Hold mode
+        return (m, events);
+    }
+
+    [Fact]
+    public void HoldMode_DownStartsUpStops()
+    {
+        var (m, e) = MakeHold();
+        m.OnKey(RCtrl, true, false);
+        Assert.Equal(HookAction.Consume, m.OnKey(Y, true, false));
+        Assert.Equal(HookAction.Consume, m.OnKey(Y, false, false));
+        Assert.Equal(new[] { "start", "stop" }, e);
+    }
+
+    [Fact]
+    public void HoldMode_AutoRepeatWhileHeld_DoesNotRestart()
+    {
+        var (m, e) = MakeHold();
+        m.OnKey(RCtrl, true, false);
+        m.OnKey(Y, true, false);
+        Assert.Equal(HookAction.Consume, m.OnKey(Y, true, false)); // OS autorepeat
+        Assert.Equal(HookAction.Consume, m.OnKey(Y, true, false));
+        Assert.Equal(new[] { "start" }, e);
+    }
+
+    [Fact]
+    public void HoldMode_NeverRaisesToggle()
+    {
+        var (m, e) = MakeHold();
+        m.OnKey(RCtrl, true, false);
+        m.OnKey(Y, true, false);
+        m.OnKey(Y, false, false);
+        m.OnKey(Y, true, false);
+        m.OnKey(Y, false, false);
+        Assert.DoesNotContain("toggle", e);
+    }
+
+    [Fact]
+    public void HoldMode_PlainY_TypesNormally()
+    {
+        var (m, e) = MakeHold();
+        Assert.Equal(HookAction.PassThrough, m.OnKey(Y, true, false));
+        Assert.Equal(HookAction.PassThrough, m.OnKey(Y, false, false));
+        Assert.Empty(e);
+    }
 }

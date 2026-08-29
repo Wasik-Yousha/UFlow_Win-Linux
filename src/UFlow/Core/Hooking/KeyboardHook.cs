@@ -17,14 +17,14 @@ namespace UFlow.Core.Hooking;
 public sealed class KeyboardHook : IDisposable
 {
     private readonly TriggerStateMachine _machine;
-    private readonly Channel<byte> _toggles; // payload unused; a toggle ping
+    private readonly Channel<byte> _toggles; // payload is a TriggerSignal
     private Thread? _thread;
     private uint _pumpThreadId;
     private IntPtr _hook = IntPtr.Zero;
     private NativeMethods.LowLevelKeyboardProc? _proc; // rooted for the hook's lifetime
     private bool _started;
 
-    /// <summary>One ping per chord toggle, delivered off the hook thread.</summary>
+    /// <summary>One TriggerSignal per chord event, delivered off the hook thread.</summary>
     public ChannelReader<byte> ToggleReader => _toggles.Reader;
 
     /// <summary>Raised when the hook could not be installed; the agent stays
@@ -39,7 +39,9 @@ public sealed class KeyboardHook : IDisposable
             SingleReader = true,
             SingleWriter = true,
         });
-        machine.ToggleRequested += () => _toggles.Writer.TryWrite(1);
+        machine.ToggleRequested += () => _toggles.Writer.TryWrite((byte)TriggerSignal.Toggle);
+        machine.HoldStarted += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStart);
+        machine.HoldStopped += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStop);
     }
 
     public void Start()

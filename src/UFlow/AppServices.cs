@@ -24,7 +24,7 @@ public sealed class AppServices : IDisposable
     private readonly HistoryStore _history;
     private Settings _settings;
     private readonly SessionController _session;
-    private readonly TriggerStateMachine _machine = new(); // Right-Ctrl + Y, toggle
+    private readonly TriggerStateMachine _machine; // Right-Ctrl + Y
     private readonly KeyboardHook _hook;
     private readonly TrayService _tray;
     private readonly HudWindow _hud;
@@ -45,6 +45,7 @@ public sealed class AppServices : IDisposable
         _settings = Settings.Load(_paths.SettingsFile);
         ApplyAppearance();
         _session = new SessionController(_engine, _dictionary, _history);
+        _machine = new TriggerStateMachine(mode: _settings.HotkeyMode);
         _hook = new KeyboardHook(_machine);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
         _hud = new HudWindow(); // created hidden; shown only for hotkey sessions

@@ -236,7 +236,7 @@ public static class Tok
     /// <summary>Fixed hardware geometry.</summary>
     public static class L
     {
-        public const double WindowMinWidth = 880;
+        public const double WindowMinWidth = 980;
         public const double WindowMinHeight = 620;
         public const double DeckHeight = 200;
         public const double NamePlateHeight = 34;

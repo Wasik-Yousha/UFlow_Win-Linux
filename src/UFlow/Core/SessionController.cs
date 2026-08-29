@@ -92,13 +92,13 @@ public sealed class SessionController : IDisposable
         {
             try
             {
-                await foreach (var _ in reader.ReadAllAsync(_lifetime.Token))
+                await foreach (var signal in reader.ReadAllAsync(_lifetime.Token))
                 {
                     // This loop is the one chokepoint both the hotkey and the
                     // window route through: an unhandled exception here would
                     // otherwise kill the loop permanently, silently deafening
                     // the app to every future toggle until restart.
-                    try { HandleToggle(); }
+                    try { HandleSignal((TriggerSignal)signal); }
                     catch (Exception ex)
                     {
                         Log.Error("session", $"toggle handling failed: {ex.GetType().Name}");
@@ -117,7 +117,7 @@ public sealed class SessionController : IDisposable
     public void ToggleNow(DictationSource source = DictationSource.Window)
     {
         _pendingSource = source;
-        _toggles.Writer.TryWrite(1);
+        _toggles.Writer.TryWrite((byte)TriggerSignal.Toggle);
     }
 
     private DictationSource _pendingSource = DictationSource.Hotkey;
@@ -129,26 +129,49 @@ public sealed class SessionController : IDisposable
         SetError($"Keyboard hook could not start: {reason} Dictation is disabled until UFlow is restarted.");
     }
 
-    private void HandleToggle()
+    private void HandleSignal(TriggerSignal signal)
     {
         lock (_stateLock)
         {
-            switch (_phase)
+            switch (signal)
             {
-                case DictationPhase.Idle:
-                    _sessionSource = _pendingSource;
-                    _pendingSource = DictationSource.Hotkey; // hook pings carry no source
-                    BeginRecording();
+                case TriggerSignal.HoldStart:
+                    // Hold mode's down-edge: only ever starts. A stray start
+                    // while already recording/transcribing is a no-op, never
+                    // a stop — that asymmetry is the whole point of "hold".
+                    if (_phase == DictationPhase.Idle)
+                    {
+                        _sessionSource = _pendingSource;
+                        _pendingSource = DictationSource.Hotkey;
+                        BeginRecording();
+                    }
                     break;
 
-                case DictationPhase.Recording:
-                    BeginStopAndTranscribe();
+                case TriggerSignal.HoldStop:
+                    // Hold mode's up-edge: only ever stops.
+                    if (_phase == DictationPhase.Recording)
+                        BeginStopAndTranscribe();
                     break;
 
-                case DictationPhase.Transcribing:
-                    // A tap during decode is ignored: no corruption, no queue of
-                    // stale sessions. Logged as an event only.
-                    Log.Info("session", "toggle ignored while transcribing");
+                default: // Toggle
+                    switch (_phase)
+                    {
+                        case DictationPhase.Idle:
+                            _sessionSource = _pendingSource;
+                            _pendingSource = DictationSource.Hotkey; // hook pings carry no source
+                            BeginRecording();
+                            break;
+
+                        case DictationPhase.Recording:
+                            BeginStopAndTranscribe();
+                            break;
+
+                        case DictationPhase.Transcribing:
+                            // A tap during decode is ignored: no corruption, no queue of
+                            // stale sessions. Logged as an event only.
+                            Log.Info("session", "toggle ignored while transcribing");
+                            break;
+                    }
                     break;
             }
             PublishStatus();
@@ -206,9 +229,15 @@ public sealed class SessionController : IDisposable
 
                 // The dictionary's guaranteed half: biasing the engine is only a
                 // hint, this pass is what actually makes the text right.
-                var (corrected, corrections) = _dictionary.Correct(text);
+                var (dictated, corrections) = _dictionary.Correct(text);
                 if (corrections.Count > 0)
                     Log.Info("session", $"dictionary applied {corrections.Count} correction(s)");
+
+                // A stray control/escape character — from the engine or from a
+                // dictionary replacement — could do something clever wherever
+                // it lands (terminal emulators especially), so it never
+                // reaches history or the paste target.
+                var corrected = TranscriptSanitizer.StripControlCharacters(dictated);
 
                 Record(corrected, corrections, seconds);
 

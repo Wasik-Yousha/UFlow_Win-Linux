@@ -9,15 +9,27 @@ public enum HookAction
     Consume,
 }
 
+/// <summary>Toggle: one chord starts, the next stops. Hold: recording runs only
+/// while the chord is physically held down.</summary>
+public enum HotkeyMode { Toggle, Hold }
+
+/// <summary>What a ping on the hook's toggle channel means. Carried as the
+/// channel payload so one channel serves both hotkey modes.</summary>
+public enum TriggerSignal : byte { Toggle = 0, HoldStart = 1, HoldStop = 2 }
+
 /// <summary>
 /// Pure, platform-free state machine for the dictation trigger chord
 /// (Right-Ctrl + Y by default, toggle mode).
 ///
 /// Contract rules encoded here:
 ///  - A FRESH trigger-key DOWN while the modifier is held fires exactly one
-///    toggle and MUST be consumed. Auto-repeat downs of a trigger key that is
-///    still held are swallowed (consumed) while the chord is armed so holding
-///    the chord cannot type a stream of letters into the target app.
+///    toggle (or hold-start) and MUST be consumed. Auto-repeat downs of a
+///    trigger key that is still held are swallowed (consumed) while the
+///    chord is armed so holding the chord cannot type a stream of letters
+///    into the target app.
+///  - In Hold mode, the matching trigger-key UP that ends an active hold is
+///    also consumed, for the same reason: no half of the chord should leak
+///    into the target app.
 ///  - Everything else — plain Y, plain Right-Ctrl, other keys, ALL synthetic
 ///    (injected) input — passes through untouched.
 ///  - Edge memory: a second DOWN without an intervening UP is treated as
@@ -33,17 +45,26 @@ public sealed class TriggerStateMachine
 
     private readonly int _modifierVk;
     private readonly int _triggerVk;
+    private readonly HotkeyMode _mode;
 
     private bool _modifierDown;
     private bool _triggerSeenDownWithoutUp;
+    private bool _holdActive;
 
-    /// <summary>Raised on the caller's thread when the chord was completed.</summary>
+    /// <summary>Raised on the caller's thread when the chord was completed (Toggle mode only).</summary>
     public event Action? ToggleRequested;
 
-    public TriggerStateMachine(int modifierVk = VkRControl, int triggerVk = VkY)
+    /// <summary>Raised when the chord is pressed down (Hold mode only).</summary>
+    public event Action? HoldStarted;
+
+    /// <summary>Raised when the chord is released after a hold-start (Hold mode only).</summary>
+    public event Action? HoldStopped;
+
+    public TriggerStateMachine(int modifierVk = VkRControl, int triggerVk = VkY, HotkeyMode mode = HotkeyMode.Toggle)
     {
         _modifierVk = modifierVk;
         _triggerVk = triggerVk;
+        _mode = mode;
     }
 
     public bool ModifierDown => _modifierDown;
@@ -77,8 +98,14 @@ public sealed class TriggerStateMachine
 
         if (!isDown)
         {
-            // Key-up ends the "held" bookkeeping; ups always pass through.
+            // Key-up ends the "held" bookkeeping.
             _triggerSeenDownWithoutUp = false;
+            if (_holdActive)
+            {
+                _holdActive = false;
+                HoldStopped?.Invoke();
+                return HookAction.Consume; // matches the swallowed down half
+            }
             return HookAction.PassThrough;
         }
 
@@ -94,7 +121,15 @@ public sealed class TriggerStateMachine
 
         if (_modifierDown)
         {
-            ToggleRequested?.Invoke();
+            if (_mode == HotkeyMode.Hold)
+            {
+                _holdActive = true;
+                HoldStarted?.Invoke();
+            }
+            else
+            {
+                ToggleRequested?.Invoke();
+            }
             return HookAction.Consume;
         }
 

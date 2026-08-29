@@ -14,6 +14,12 @@ public sealed record Settings
 {
     public Appearance Appearance { get; init; } = Appearance.System;
 
+    /// <summary>Toggle (default, matches the documented Right-Ctrl+Y behaviour)
+    /// or Hold (record only while the chord is physically held). Hand-edit
+    /// this file to switch — same philosophy as the dictionary being a plain
+    /// text file.</summary>
+    public HotkeyMode HotkeyMode { get; init; } = HotkeyMode.Toggle;
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
