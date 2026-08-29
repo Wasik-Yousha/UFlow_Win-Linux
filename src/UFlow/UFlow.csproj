@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- UFlow for Windows — tray-only dictation agent (Phase 1 core).
+  <!-- UFlow for Windows — tray + boombox window dictation agent.
        Targets plain net8.0; all Windows specifics are P/Invoke + NAudio +
        sherpa-onnx, so the project cross-compiles from any OS. -->
   <PropertyGroup>
@@ -13,7 +13,7 @@
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <RootNamespace>UFlow</RootNamespace>
     <AssemblyName>UFlow</AssemblyName>
-    <Version>0.3.3</Version>
+    <Version>0.4.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- One-file distribution: everything (managed + native DLLs) bundles

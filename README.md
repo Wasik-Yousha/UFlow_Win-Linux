@@ -187,6 +187,11 @@ docs/                 testing checklist, notes, README screenshots
 
 **x64 only.** Untested on ARM64 Windows.
 
+**No Linux build yet**, despite the repo's name — everything here talks
+directly to Win32 (the hotkey, audio capture, paste-injection). A real port
+needs a second platform backend for each of those, not a config flag; see
+[LINUX-SUPPORT-PLAN.md](LINUX-SUPPORT-PLAN.md) for the proposed scope.
+
 ## License
 
 [Apache License 2.0](LICENSE). Fork it, ship it, sell it — keep the notice and don't use the name to imply endorsement.
