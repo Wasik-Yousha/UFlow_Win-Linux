@@ -41,7 +41,13 @@ internal static class WindowsDiagnostics
         //    dependency chain didn't resolve" (e.g. sherpa-onnx-c-api.dll needs
         //    onnxruntime.dll on the search path too) — so this uses the
         //    throwing overload and reports the real exception.
-        foreach (var lib in new[] { "sherpa-onnx-c-api.dll", "onnxruntime.dll" })
+        //    Order matters here: sherpa-onnx-c-api.dll's PE import table
+        //    depends on onnxruntime.dll, resolved by the OS loader's own
+        //    search order (not .NET's native-asset resolution) — loading
+        //    onnxruntime.dll first makes it resident, so the OS loader finds
+        //    it already in the process instead of searching cold. Matches
+        //    the same preload ParakeetEngine now does before first use.
+        foreach (var lib in new[] { "onnxruntime.dll", "sherpa-onnx-c-api.dll" })
         {
             try
             {

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SherpaOnnx;
 using UFlow.Core;
 
@@ -91,6 +92,21 @@ public sealed class ParakeetEngine : IDisposable
 
             await Task.Run(() =>
             {
+                // sherpa-onnx-c-api.dll's own PE import table depends on
+                // onnxruntime.dll; in a single-file self-extracting publish,
+                // Windows' loader resolves that dependency via the OS search
+                // order (not .NET's own native-asset resolution), which can
+                // fail to find it cold. Loading onnxruntime.dll ourselves
+                // first makes it resident, so sherpa-onnx-c-api.dll's load
+                // finds it already in the process instead of searching disk.
+                // Best-effort: if this fails, OfflineRecognizer's own load
+                // will throw the same root cause right after, surfaced below.
+                if (OperatingSystem.IsWindows())
+                {
+                    try { NativeLibrary.Load("onnxruntime.dll"); }
+                    catch { /* let OfflineRecognizer's own failure report it */ }
+                }
+
                 var config = new OfflineRecognizerConfig();
                 config.ModelConfig = new OfflineModelConfig();
                 config.ModelConfig.Transducer = new OfflineTransducerModelConfig
