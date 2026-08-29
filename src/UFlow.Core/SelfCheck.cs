@@ -23,6 +23,7 @@ public static class SelfCheck
 
         Check("plain Y passes through",
             m.OnKey(TriggerStateMachine.VkY, true, injected: false) == HookAction.PassThrough && toggles == 0);
+        m.OnKey(TriggerStateMachine.VkY, false, false); // release it — a real keystroke has both halves
         Check("plain Right-Ctrl passes through",
             m.OnKey(TriggerStateMachine.VkRControl, true, false) == HookAction.PassThrough && toggles == 0);
 
