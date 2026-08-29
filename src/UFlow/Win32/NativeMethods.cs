@@ -51,6 +51,17 @@ internal static partial class NativeMethods
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     internal static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
+    // Adds a directory to the process's DLL search path. Needed because a
+    // single-file app extracts its native DLLs to a temp directory that the
+    // OS loader does not search when resolving one native DLL's imports of
+    // another (sherpa-onnx-c-api.dll imports onnxruntime.dll).
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr AddDllDirectory(string newDirectory);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern int GetModuleFileNameW(IntPtr hModule,
+        System.Text.StringBuilder lpFilename, int nSize);
+
     [DllImport("user32.dll")]
     internal static extern int GetMessageW(out MSG lpMsg, IntPtr hWnd,
         uint wMsgFilterMin, uint wMsgFilterMax);

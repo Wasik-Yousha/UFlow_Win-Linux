@@ -47,6 +47,11 @@ internal static class WindowsDiagnostics
         //    onnxruntime.dll first makes it resident, so the OS loader finds
         //    it already in the process instead of searching cold. Matches
         //    the same preload ParakeetEngine now does before first use.
+        // Same search-path setup production does before its first sherpa call,
+        // so this check reflects the real load conditions rather than a
+        // stricter environment the app never actually runs in.
+        Core.Speech.NativeSearchPath.EnsureExtractedNativesResolvable();
+
         foreach (var lib in new[] { "onnxruntime.dll", "sherpa-onnx-c-api.dll" })
         {
             try

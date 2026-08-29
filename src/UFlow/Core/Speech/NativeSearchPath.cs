@@ -1,0 +1,77 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using UFlow.Core;
+using UFlow.Win32;
+
+namespace UFlow.Core.Speech;
+
+/// <summary>
+/// Makes the single-file bundle's extracted native DLLs resolvable by the
+/// Windows loader.
+///
+/// The problem this exists for: `sherpa-onnx-c-api.dll` imports
+/// `onnxruntime.dll` in its PE import table. In a self-contained single-file
+/// publish both are extracted to %TEMP%\.net\UFlow\&lt;bundle-id&gt;\, and .NET can
+/// load either one directly by name — but when the OS loader resolves
+/// sherpa-onnx-c-api.dll's *own* imports, it uses the standard Windows DLL
+/// search order, which does not include that extraction directory. The result
+/// is a DllNotFoundException on a file that demonstrably exists, intact, right
+/// beside the dependency it needs (verified on CI: both present, correct byte
+/// counts, onnxruntime.dll loading fine on its own).
+///
+/// Preloading onnxruntime.dll first does NOT fix it — already-resident modules
+/// only satisfy an import by module name if the loader considers them a match,
+/// and this case still fails. Adding the directory to the search path does.
+/// </summary>
+internal static class NativeSearchPath
+{
+    private static bool _done;
+
+    public static void EnsureExtractedNativesResolvable()
+    {
+        if (_done || !OperatingSystem.IsWindows()) return;
+        _done = true; // one shot: failure here is not worth retrying per session
+
+        try
+        {
+            // Resolve the directory from a DLL .NET can already find, rather
+            // than reconstructing the bundle path (which depends on TEMP,
+            // DOTNET_BUNDLE_EXTRACT_BASE_DIR and a hashed bundle id).
+            if (!NativeLibrary.TryLoad("onnxruntime.dll", out var handle))
+            {
+                Log.Warn("engine", "onnxruntime.dll not loadable; native search path unchanged");
+                return;
+            }
+
+            var path = GetModuleFileName(handle);
+            if (string.IsNullOrEmpty(path))
+            {
+                Log.Warn("engine", "could not resolve onnxruntime.dll path");
+                return;
+            }
+
+            var dir = Path.GetDirectoryName(path);
+            if (string.IsNullOrEmpty(dir)) return;
+
+            // AddDllDirectory requires LOAD_LIBRARY_SEARCH_* semantics, which
+            // .NET's default resolver already uses for its own loads.
+            if (NativeMethods.AddDllDirectory(dir) == IntPtr.Zero)
+                Log.Warn("engine", $"AddDllDirectory failed ({Marshal.GetLastWin32Error()})");
+            else
+                Log.Info("engine", "native search path extended to bundle extraction dir");
+        }
+        catch (Exception ex)
+        {
+            // Never block startup on this: if it didn't help, the recognizer's
+            // own load will fail right after with the real reason.
+            Log.Warn("engine", $"native search path setup failed: {ex.GetType().Name}");
+        }
+    }
+
+    private static string? GetModuleFileName(IntPtr module)
+    {
+        var buffer = new StringBuilder(520);
+        var len = NativeMethods.GetModuleFileNameW(module, buffer, buffer.Capacity);
+        return len > 0 ? buffer.ToString() : null;
+    }
+}
