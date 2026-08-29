@@ -68,6 +68,12 @@ internal static class NativeSearchPath
         }
     }
 
+    /// <summary>Where a loaded native module actually came from on disk.
+    /// A bare-name load can be satisfied by any same-named DLL on the search
+    /// path, so "it loaded" is only meaningful alongside this.</summary>
+    public static string? PathOf(IntPtr module) =>
+        OperatingSystem.IsWindows() ? GetModuleFileName(module) : null;
+
     private static string? GetModuleFileName(IntPtr module)
     {
         var buffer = new StringBuilder(520);

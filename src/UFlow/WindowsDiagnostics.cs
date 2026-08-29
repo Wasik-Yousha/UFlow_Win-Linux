@@ -35,29 +35,36 @@ internal static class WindowsDiagnostics
             ok = false;
         }
 
-        // 1. Native speech runtime present and loadable. NativeLibrary.TryLoad
-        //    swallows the actual LoadLibrary error, which is exactly the detail
-        //    needed to tell "file missing" apart from "file present but its own
-        //    dependency chain didn't resolve" (e.g. sherpa-onnx-c-api.dll needs
-        //    onnxruntime.dll on the search path too) — so this uses the
-        //    throwing overload and reports the real exception.
-        //    Order matters here: sherpa-onnx-c-api.dll's PE import table
-        //    depends on onnxruntime.dll, resolved by the OS loader's own
-        //    search order (not .NET's native-asset resolution) — loading
-        //    onnxruntime.dll first makes it resident, so the OS loader finds
-        //    it already in the process instead of searching cold. Matches
-        //    the same preload ParakeetEngine now does before first use.
-        // Same search-path setup production does before its first sherpa call,
-        // so this check reflects the real load conditions rather than a
-        // stricter environment the app never actually runs in.
+        // 1. Native speech runtime loadable the way PRODUCTION loads it.
+        //
+        //    Getting this wrong cost several release cycles, so the reasoning
+        //    is recorded here. A bare-name NativeLibrary.Load("x.dll") is a
+        //    plain LoadLibrary: it searches the OS search order, which does
+        //    NOT include a single-file app's %TEMP% bundle-extraction
+        //    directory. Production never loads that way — the sherpa-onnx
+        //    managed wrapper uses [DllImport], which goes through .NET's
+        //    default resolver and its NATIVE_DLL_SEARCH_DIRECTORIES (which
+        //    DOES include the extraction directory).
+        //
+        //    So a bare-name probe tests a stricter environment than the app
+        //    ever runs in, and can report a failure that production would
+        //    never hit — while a bare-name "success" may not even be OUR
+        //    copy (a same-named DLL anywhere on PATH satisfies it, which is
+        //    live on CI runners carrying other ML toolchains). Both halves
+        //    are misleading, which is why each load below reports the path
+        //    it actually resolved to.
         Core.Speech.NativeSearchPath.EnsureExtractedNativesResolvable();
 
         foreach (var lib in new[] { "onnxruntime.dll", "sherpa-onnx-c-api.dll" })
         {
             try
             {
-                NativeLibrary.Free(NativeLibrary.Load(lib));
-                output.WriteLine($"PASS  {lib} loads");
+                // Assembly-scoped overload: same resolution [DllImport] gets,
+                // including the single-file extraction directory.
+                var handle = NativeLibrary.Load(lib, typeof(WindowsDiagnostics).Assembly, null);
+                var from = Core.Speech.NativeSearchPath.PathOf(handle) ?? "(path unknown)";
+                NativeLibrary.Free(handle);
+                output.WriteLine($"PASS  {lib} loads from {from}");
             }
             catch (Exception ex)
             {
