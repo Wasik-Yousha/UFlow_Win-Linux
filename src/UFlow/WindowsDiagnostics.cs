@@ -35,31 +35,37 @@ internal static class WindowsDiagnostics
             ok = false;
         }
 
-        // 1. Native speech runtime present and loadable next to the exe.
-        try
+        // 1. Native speech runtime present and loadable. NativeLibrary.TryLoad
+        //    swallows the actual LoadLibrary error, which is exactly the detail
+        //    needed to tell "file missing" apart from "file present but its own
+        //    dependency chain didn't resolve" (e.g. sherpa-onnx-c-api.dll needs
+        //    onnxruntime.dll on the search path too) — so this uses the
+        //    throwing overload and reports the real exception.
+        foreach (var lib in new[] { "sherpa-onnx-c-api.dll", "onnxruntime.dll" })
         {
-            if (NativeLibrary.TryLoad("sherpa-onnx-c-api.dll", out var h))
+            try
             {
-                NativeLibrary.Free(h);
-                output.WriteLine("PASS  sherpa-onnx-c-api.dll loads");
+                NativeLibrary.Free(NativeLibrary.Load(lib));
+                output.WriteLine($"PASS  {lib} loads");
             }
-            else
+            catch (Exception ex)
             {
-                output.WriteLine("FAIL  sherpa-onnx-c-api.dll NOT found beside UFlow.exe");
-                ok = false;
-            }
-            if (NativeLibrary.TryLoad("onnxruntime.dll", out var h2))
-                NativeLibrary.Free(h2);
-            else
-            {
-                output.WriteLine("FAIL  onnxruntime.dll NOT found beside UFlow.exe");
+                output.WriteLine($"FAIL  {lib} did not load: {ex.GetType().Name}: {ex.Message}");
                 ok = false;
             }
         }
+        try
+        {
+            var baseDir = AppContext.BaseDirectory;
+            var dlls = Directory.Exists(baseDir)
+                ? Directory.GetFiles(baseDir, "*.dll").Select(Path.GetFileName)
+                : Enumerable.Empty<string?>();
+            output.WriteLine($"INFO  base directory: {baseDir}");
+            output.WriteLine($"INFO  dlls there: {string.Join(", ", dlls)}");
+        }
         catch (Exception ex)
         {
-            output.WriteLine($"FAIL  native probe error: {ex.Message}");
-            ok = false;
+            output.WriteLine($"INFO  could not list base directory: {ex.GetType().Name}");
         }
 
         // 2. Capture devices visible to WASAPI.
