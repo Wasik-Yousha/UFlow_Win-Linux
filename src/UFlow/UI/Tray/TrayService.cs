@@ -18,15 +18,17 @@ public sealed class TrayService : IDisposable
 {
     private readonly SessionController _session;
     private readonly Action _quit;
+    private readonly Action _openWindow;
     private TrayIcon? _trayIcon;
     private TrayIcons? _icons;
     private StatusToast? _toast;
     private string? _lastShownError;
 
-    public TrayService(SessionController session, Action quit)
+    public TrayService(SessionController session, Action quit, Action openWindow)
     {
         _session = session;
         _quit = quit;
+        _openWindow = openWindow;
     }
 
     /// <summary>Call once, on the UI thread, after Avalonia is up.</summary>
@@ -35,8 +37,9 @@ public sealed class TrayService : IDisposable
         _toast = new StatusToast();
 
         var menu = new NativeMenu();
-        menu.Items.Add(new NativeMenuItem("Open UFlow") { IsEnabled = false, ToolTip = "Arrives with the boombox window (Phase 4)" });
-        menu.Items.Add(new NativeMenuItem("Settings") { IsEnabled = false, ToolTip = "Arrives with settings page (Phase 3)" });
+        var open = new NativeMenuItem("Open UFlow");
+        open.Click += (_, _) => _openWindow();
+        menu.Items.Add(open);
         var check = new NativeMenuItem("Check state");
         check.Click += (_, _) => ShowStatus();
         menu.Items.Add(check);
@@ -52,7 +55,7 @@ public sealed class TrayService : IDisposable
             Menu = menu,
             IsVisible = true,
         };
-        _trayIcon.Clicked += (_, _) => ShowStatus();
+        _trayIcon.Clicked += (_, _) => _openWindow();
 
         // Register via the attached-icons collection (Avalonia 11 pattern).
         var app = Application.Current;

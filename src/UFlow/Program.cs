@@ -39,9 +39,15 @@ internal static class Program
             // Pure-logic battery (any OS), then Windows-side diagnostics.
             if (args.Contains("--self-check"))
             {
+                AttachParentConsole();
                 var coreOk = SelfCheck.Run() == 0;
-                var winOk = WindowsDiagnostics.Run(Console.Out);
-                Console.WriteLine(winOk ? "\nWindows diagnostics: OK" : "\nWindows diagnostics: problems found");
+                // Captured as well as printed: the log is the artifact users
+                // are asked to send, so the report has to survive in it.
+                var report = new StringWriter();
+                var winOk = WindowsDiagnostics.Run(report);
+                report.WriteLine(winOk ? "Windows diagnostics: OK" : "Windows diagnostics: problems found");
+                Console.WriteLine(report.ToString());
+                Log.Info("selfcheck", "\n" + report);
                 return coreOk && winOk ? 0 : 1;
             }
 
@@ -67,6 +73,24 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// Reattaches stdout to the shell that launched us. Without this a WinExe
+    /// writes --self-check into the void, which is exactly when you need it.
+    /// </summary>
+    private static void AttachParentConsole()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            if (!NativeMethods.AttachConsole(NativeMethods.AttachParentProcess)) return;
+            var stdout = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
+            Console.SetOut(stdout);
+        }
+        catch { /* no console is survivable; the log still has everything */ }
+    }
+
+    private static int _fatalShown;
+
     private static void ReportFatal(string headline, Exception? ex)
     {
         var detail = ex is null ? "unknown" : $"{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}";
@@ -76,6 +100,11 @@ internal static class Program
         var frames = string.Join("\n", (ex?.StackTrace ?? "")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Take(4));
+        // One dialog per process. A crash in a repeating callback (hook proc,
+        // timer, render tick) would otherwise stack modals until the user
+        // force-kills the app — exactly what v0.3.2 did.
+        if (Interlocked.Exchange(ref _fatalShown, 1) != 0) return;
+
         FatalErrorDialog.Show(headline,
             $"{ex?.GetType().Name ?? "Error"}: {ex?.Message}\n\n" +
             $"Windows: {Environment.OSVersion.VersionString}\n\n" +

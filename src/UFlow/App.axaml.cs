@@ -37,8 +37,14 @@ public partial class App : Application
             _lifetime = desktop;
         }
 
-        Services = new AppServices(this, Instance);
-        Services.Start();
+        // Program sets Instance before the builder runs. When it is absent the
+        // app is being hosted rather than launched — the headless UI tests do
+        // exactly this — so the agent must not start.
+        if (Instance is not null)
+        {
+            Services = new AppServices(this, Instance);
+            Services.Start();
+        }
         base.OnFrameworkInitializationCompleted();
     }
 

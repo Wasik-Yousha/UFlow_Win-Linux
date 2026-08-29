@@ -19,6 +19,22 @@ internal static class WindowsDiagnostics
 
         var ok = true;
 
+        // 0. Resolve every P/Invoke entry point up front. A typo'd export name
+        //    (CallNextHookExW — no such thing) otherwise only surfaces when the
+        //    call first runs, which for a hook proc means once per keystroke.
+        //    PrelinkAll throws EntryPointNotFoundException here instead.
+        try
+        {
+            Marshal.PrelinkAll(typeof(Win32.NativeMethods));
+            Marshal.PrelinkAll(typeof(Win32.FatalErrorDialog));
+            output.WriteLine("PASS  all Win32 entry points resolve");
+        }
+        catch (Exception ex)
+        {
+            output.WriteLine($"FAIL  Win32 entry point missing: {ex.Message}");
+            ok = false;
+        }
+
         // 1. Native speech runtime present and loadable next to the exe.
         try
         {

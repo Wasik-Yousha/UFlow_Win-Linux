@@ -4,6 +4,7 @@ using UFlow.Core;
 using UFlow.Core.Hooking;
 using UFlow.Core.Speech;
 using UFlow.Platform;
+using UFlow.UI;
 using UFlow.UI.Hud;
 using UFlow.UI.Tray;
 
@@ -19,11 +20,15 @@ public sealed class AppServices : IDisposable
     private readonly App _app;
     private readonly AppPaths _paths;
     private readonly ParakeetEngine _engine;
+    private readonly DictionaryService _dictionary;
+    private readonly HistoryStore _history;
+    private Settings _settings;
     private readonly SessionController _session;
     private readonly TriggerStateMachine _machine = new(); // Right-Ctrl + Y, toggle
     private readonly KeyboardHook _hook;
     private readonly TrayService _tray;
     private readonly HudWindow _hud;
+    private MainWindow? _window; // built lazily: the agent must run windowless
     private readonly CancellationTokenSource _lifetimeCts = new();
 
     public AppServices(App app, SingleInstance instance)
@@ -35,9 +40,13 @@ public sealed class AppServices : IDisposable
         Log.Init(_paths);
 
         _engine = new ParakeetEngine(_paths.ParakeetDir);
-        _session = new SessionController(_engine);
+        _dictionary = new DictionaryService(_paths.DictionaryFile);
+        _history = new HistoryStore(_paths.HistoryFile);
+        _settings = Settings.Load(_paths.SettingsFile);
+        ApplyAppearance();
+        _session = new SessionController(_engine, _dictionary, _history);
         _hook = new KeyboardHook(_machine);
-        _tray = new TrayService(_session, quit: () => Quit());
+        _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
         _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
 
         Instance = instance;
@@ -95,6 +104,54 @@ public sealed class AppServices : IDisposable
     }
 
     /// <summary>
+    /// Opens the boombox window, creating it on first use. A tray agent must be
+    /// able to run its whole life without one, so it is never built at startup.
+    /// </summary>
+    public void ShowWindow() => Dispatcher.UIThread.Post(() =>
+    {
+        try
+        {
+            if (_window is null)
+            {
+                _window = new MainWindow(_session, _history, _dictionary, _paths);
+                _window.AppearanceCycleRequested += CycleAppearance;
+            }
+            _window.Reveal();
+        }
+        catch (Exception ex)
+        {
+            // The window is a surface, not the product: a failure here must not
+            // take the hotkey path down with it.
+            Log.Error("app", $"window failed to open: {ex.GetType().Name}: {ex.Message}");
+        }
+    });
+
+    /// <summary>Resolves the token palette from the saved preference.</summary>
+    private void ApplyAppearance() =>
+        Tok.IsDark = _settings.Appearance switch
+        {
+            Appearance.Light => false,
+            Appearance.Dark => true,
+            // "System" follows Windows' app theme; Avalonia reports it once the
+            // platform settings are up, and defaults to light before then.
+            _ => Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark,
+        };
+
+    private void CycleAppearance()
+    {
+        _settings = _settings.NextAppearance();
+        _settings.Save(_paths.SettingsFile);
+        ApplyAppearance();
+        Log.Info("app", $"appearance -> {_settings.Appearance}");
+
+        // Recreate: token brushes are baked into controls at build time.
+        var old = _window;
+        _window = null;
+        old?.CloseForQuit();
+        ShowWindow();
+    }
+
+    /// <summary>
     /// Quiet first-run model download: starts immediately when artifacts are
     /// missing so the user's first dictation isn't slow. The recognizer itself
     /// still pages in lazily at first use (idle-RAM bar). No popups; progress
@@ -134,7 +191,11 @@ public sealed class AppServices : IDisposable
             _session.Dispose();
             _engine.Dispose();
             _tray.Dispose();
-            Dispatcher.UIThread.Post(() => _hud.Close());
+            Dispatcher.UIThread.Post(() =>
+            {
+                _hud.Close();
+                if (_window is { } w) w.CloseForQuit();
+            });
             Dispose();
         }
         finally

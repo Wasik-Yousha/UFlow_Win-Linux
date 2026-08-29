@@ -6,11 +6,14 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- The RID belongs on the publish command (scripts/build-windows.ps1 and
+         .github/workflows/release.yml both pass -r win-x64). Pinning it here
+         made the assembly unreferenceable from the cross-platform test project,
+         so the UI could not be smoke-tested at all. -->
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <RootNamespace>UFlow</RootNamespace>
     <AssemblyName>UFlow</AssemblyName>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- One-file distribution: everything (managed + native DLLs) bundles

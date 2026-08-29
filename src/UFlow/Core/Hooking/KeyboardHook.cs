@@ -87,7 +87,7 @@ public sealed class KeyboardHook : IDisposable
 
         if (_hook != IntPtr.Zero)
         {
-            NativeMethods.UnhookWindowsHookExW(_hook);
+            NativeMethods.UnhookWindowsHookEx(_hook);
             _hook = IntPtr.Zero;
             Log.Info("hook", "uninstalled");
         }
@@ -124,13 +124,21 @@ public sealed class KeyboardHook : IDisposable
                 if (action == HookAction.Consume)
                     return new IntPtr(1); // swallowed: no other app ever sees it
             }
+
+            // Inside the try on purpose: an exception escaping a hook callback
+            // is unhandled *per keystroke*, which is how one bad P/Invoke name
+            // became a wall of crash dialogs (v0.3.2).
+            return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
         }
         catch (Exception ex)
         {
-            // Never let an exception escape into the hook chain.
+            // Never let an exception escape into the hook chain, but still
+            // forward to the rest of the chain — skipping CallNextHookEx here
+            // would starve every other app's WH_KEYBOARD_LL hook of this key.
             Log.Error("hook", $"proc exception: {ex.GetType().Name}");
+            try { return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam); }
+            catch { return IntPtr.Zero; }
         }
-        return NativeMethods.CallNextHookExW(_hook, nCode, wParam, lParam);
     }
 
     public void Dispose()

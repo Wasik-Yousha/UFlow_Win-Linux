@@ -1,79 +1,189 @@
-# UFlow for Windows
+<h1 align="center">UFlow for Windows</h1>
 
-Dictation for Windows that gets out of your way. Press **Right-Ctrl + Y**,
-talk, press again — your words land where your cursor was. Everything runs
-on-device. No server, no account, no subscription, no telemetry.
+Dictation for Windows that looks like a boombox.
+Press **Right-Ctrl + Y**,   talk,   press it again to STOP. The text lands where your cursor was, instantly.
 
-*"Too broke for Wispr Flow? Same."*
+### Too broke for Wispr Flow? Same. That's the entire origin story.
 
-A pixel-faithful port of [UFlow for macOS](https://github.com/Wasik-Yousha/UFlow),
-rebuilt on .NET 8 + Avalonia 11 with NVIDIA Parakeet TDT 0.6B v2 (int8 ONNX)
-via sherpa-onnx. English-only. Works offline; the only network call this app
-ever makes is the one-time first-run model download.
+**Free.** Not free-trial, not free-tier. There is nothing to subscribe to, no account to make, and no server to send your voice to, because there is no server.
+
+**Fast.** The model runs on your machine, not on somebody's GPU in Virginia. Transcription happens right after you stop talking — no upload, no queue, no spinner.
+
+**[Download UFlow](../../releases/latest)** · Windows 10/11 x64 · your voice never leaves the machine
+
+A pixel-faithful port of [UFlow for macOS](https://github.com/Wasik-Yousha/UFlow), rebuilt on .NET 8 + Avalonia 11 with NVIDIA Parakeet TDT 0.6B v2 (int8 ONNX) via sherpa-onnx.
 
 ## Status
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Seamless core: tray agent · Right-Ctrl+Y · instant capture · Parakeet decode · paste-at-cursor | ✅ built, needs your Windows validation |
-| 2 | Recorder HUD (REC lamp, live waveform, seven-segment counter) | 🚧 in progress |
-| 3 | History + dictionary engine ported from TranscriptProcessor.swift | ⏳ |
-| 4 | Boombox main window (from reference tokens/sounds/screenshots) | ⏳ |
+| 2 | Recorder HUD (REC lamp, live waveform, seven-segment counter) | ✅ built |
+| 3 | History + the dictionary correction engine | ✅ built, 21 behaviour cases green |
+| 4 | Boombox main window (deck, VU meter, transcriptions, dictionary) | ✅ built, needs your Windows eyes |
 | 5 | Inno Setup installer, autostart polish | ⏳ |
 
-## Try it on Windows 10/11 x64
+## Why it looks like this
 
-One file, that's the whole app: grab **`UFlow.exe`** (~51 MB) from this repo's
-**Releases** page and double-click it. No installer, no .NET, nothing else.
-Or build it yourself:
+Every dictation app is a grey pill in the system tray. This one is shaped like the stereo the macOS original grew up with, ported key-for-key.
+
+The VU needle is real. It reads your actual mic level, with proper ballistics — fast attack, slow release — so quiet speech still moves it.
+
+## Using it
+
+Hit `Right-Ctrl`+`Y` anywhere. Say your thing. Hit it again. Your words get typed into whatever you were using — the email, the terminal, the text field. Not the clipboard. Where the cursor actually was.
+
+If you'd rather see what you're doing, the tray icon (or **Open UFlow**) opens the boombox: the hardware deck with RECORD/STOP, the VU meter, and the seven-segment counter — then TRANSCRIPTIONS and DICTIONARY below it.
+
+Recordings started from the window go to history instead of being typed somewhere, which is what you want when UFlow itself is focused.
+
+Light and dark are switchable in **Settings**, independently of Windows.
+
+## The dictionary
+
+Every dictation tool on earth writes **cloud code** when you say *Claude Code*. And *Anthropic* comes out as "anthropic", "entropic", or worse.
+
+So there's a dictionary. You can add a word you want it to know (`Anthropic`), or a correction pair (`cloud code` → `Claude Code`). It does both, and it needs both. Feeding words to the engine before it listens makes it *lean* toward them, but that's a hint, not a promise. The find-and-replace pass afterwards is the part that actually guarantees anything.
+
+The replace pass is fussier than it looks. `Claude Code` also catches `cloudcode`, `Cloud-Code` and `CloudCode`, because these models love gluing words together. But it will never touch `Cloudflare`, or the plain word `cloud`, because it requires the whole phrase. Longest match wins, one pass only, so rules can't cascade into each other and produce nonsense.
+
+If you try to add an ordinary English word it'll warn you, because a rule for "the" would ruin your day.
+
+When something gets corrected, the history tells you:
+
+> **CORRECTED**  `claude-code → Claude Code ×2`
+
+The dictionary is just a text file. Edit it in the app or in your editor, whichever:
+
+```
+%LOCALAPPDATA%\UFlow\dictionary.txt
+```
+
+```
+Anthropic
+Claude Code
+cloud code => Claude Code
+!clawed code => Claude Code      # leading ! keeps an entry but turns it off
+```
+
+Switch back to the app and it re-reads the file. All 21 of these behaviours are pinned by unit tests, so a change that would quietly start corrupting `Cloudflare` fails the build instead.
+
+Full acceptance checklist for a manual test session: [docs/TESTING-CHECKLIST.md](docs/TESTING-CHECKLIST.md)
+
+## Installing it
+
+One file, that's the whole app: grab **`UFlow.exe`** (~51 MB) from [**Releases**](../../releases/latest) and double-click it. No installer, no .NET, nothing else.
+
+Or skip the browser entirely from PowerShell:
 
 ```powershell
-git clone <this repo>
+irm https://github.com/Wasik-Yousha/UFlow_Win-Linux/releases/latest/download/UFlow.exe -OutFile UFlow.exe
+.\UFlow.exe
+```
+
+<details>
+<summary>Why that's smoother than the browser download</summary>
+
+<br>
+
+Windows tags anything a browser downloads with a mark-of-the-web flag, and SmartScreen warns on unsigned exes carrying it (a code-signing certificate costs money this project does not have). `irm` doesn't set that flag.
+
+If you do use the browser: SmartScreen will warn you the first time. Click **More info → Run anyway**. Nothing is being defeated here — you ran the app yourself — it's a warning that only exists because of how the file arrived.
+
+</details>
+
+### Verifying the download
+
+Every release ships a `SHA256SUMS` next to `UFlow.exe`:
+
+```powershell
+$expected = (Invoke-RestMethod https://github.com/Wasik-Yousha/UFlow_Win-Linux/releases/latest/download/SHA256SUMS) -split ' ' | Select-Object -First 1
+(Get-FileHash UFlow.exe -Algorithm SHA256).Hash.ToLower() -eq $expected
+```
+
+`True` means the file you have is byte-for-byte the one built on CI. It confirms the download arrived intact — it is not a signature, and it is not a substitute for code signing.
+
+### First run
+
+Downloads the speech model (~661 MB) quietly inside the app — no browser, no popups, resumable. Then: Right-Ctrl + Y anywhere, talk, Right-Ctrl + Y again.
+
+### What it'll ask for
+
+| | Why it needs it |
+|:--|:--|
+| Microphone | To hear you. |
+| SmartScreen warning | Unsigned exe, see above — not a real permission, just a one-time click. |
+
+## Building it
+
+```powershell
+git clone https://github.com/Wasik-Yousha/UFlow_Win-Linux.git
 cd UFlow-Windows
 scripts\build-windows.ps1        # restore + build + test + publish to handoff\app
 handoff\app\UFlow.exe            # tray icon appears; no window opens
 ```
 
-First run downloads the speech model (~661 MB) quietly inside the app — no
-browser, resumable. Then: Right-Ctrl + Y anywhere, talk, Right-Ctrl + Y again.
+Cross-compiling from macOS/Linux (what this repo's own dev loop uses — keeps the whole .NET SDK and NuGet cache inside the workspace, nothing touches `$HOME`):
 
-Full acceptance checklist for a test session:
-[docs/TESTING-CHECKLIST.md](docs/TESTING-CHECKLIST.md)
-
-Diagnostics without dictating:
-
-```
-UFlow.exe --self-check     # pure-logic battery (+ native/mic/model checks on Windows)
+```sh
+source scripts/env.sh
+dotnet test tests/UFlow.Tests/UFlow.Tests.csproj
+scripts/make-handoff.sh
 ```
 
-Logs (events only, never dictated words): `%LOCALAPPDATA%\UFlow\logs\uflow.log`
+`UFlow.exe --self-check` runs the pure-logic battery (plus native/mic/model checks when run on real Windows) — the same check CI runs before every release ships.
+
+## How it was built
+
+Ported from the [macOS UFlow](https://github.com/Wasik-Yousha/UFlow) Swift sources, built and debugged with [Claude Code](https://claude.com/claude-code) against the behavioral contract in `WINDOWS-UFLOW-BUILD-PROMPT.md`.
+
+<details>
+<summary>Where things are</summary>
+
+<br>
+
+```
+src/UFlow.Core/       pure logic: chord state machine, model manifest,
+                      paths, event-only logging, self-check battery,
+                      the dictionary correction engine, transcript
+                      history and settings (all pure, all unit-tested)
+src/UFlow/            Windows shell: WH_KEYBOARD_LL hook, WASAPI capture,
+                      Parakeet engine, first-run downloader, clipboard
+                      paste-injection, session controller, tray, HUD
+src/UFlow/UI/         Tok.cs (every colour, size, radius and duration),
+                      the boombox window, and the deck hardware controls
+tests/UFlow.Tests/    cross-platform unit tests (pure logic)
+tools/                API-surface inspection helpers used during development
+scripts/              env bootstrap (build machine), Windows build script
+reference/macos/      the original's Swift sources this ports behavior from
+docs/                 testing checklist & notes
+```
+
+</details>
 
 ## Privacy
 
 - The microphone is used **only while recording**.
-- Audio and transcripts never leave the machine. Ever. There is nothing to
-  send them to.
-- Transcripts are not stored in Phase 1–2; storage arrives with history in
-  Phase 3 as local JSON you control.
-- Logs record events and error codes, never words.
+- Audio and transcripts never leave the machine. Ever. There is nothing to send them to.
+- Transcripts are stored only on this machine, as plain JSON you can read or delete: `%LOCALAPPDATA%\UFlow\history.json`. **Delete all** empties it.
+- Logs record events and error codes, never words: `%LOCALAPPDATA%\UFlow\logs\uflow.log`.
 
-## Layout
+## What's not there yet
 
-```
-src/UFlow.Core/       pure logic: chord state machine, model manifest,
-                      paths, event-only logging, self-check battery
-src/UFlow/            Windows shell: WH_KEYBOARD_LL hook, WASAPI capture,
-                      Parakeet engine, first-run downloader, clipboard
-                      paste-injection, session controller, tray, HUD
-tests/UFlow.Tests/    cross-platform unit tests (pure logic)
-tools/                API-surface inspection helpers used during development
-scripts/              env bootstrap (build machine), Windows build script
-reference/macos/      the original's Swift sources we port behavior from
-docs/                 testing checklist & notes
-```
+**No installer yet.** Phase 5 (Inno Setup, autostart polish) is in progress — for now it's a single portable exe.
 
-## The contract
+**English only**, because that's the locale the model was trained for.
 
-Everything is built against `WINDOWS-UFLOW-BUILD-PROMPT.md` in this repo —
-the behavioral contract, locked technology choices, phase order, and the
-definition of done. Read it before changing semantics.
+**Not code-signed**, see above.
+
+**x64 only.** Untested on ARM64 Windows.
+
+## License
+
+[Apache License 2.0](LICENSE). Fork it, ship it, sell it — keep the notice and don't use the name to imply endorsement.
+
+Issues and pull requests are welcome. Every merge goes through the maintainer, so expect a slow reply rather than no reply. If something is urgent to you, fork it — the license exists precisely so you never have to wait.
+
+---
+
+<sub>Ported from UFlow for macOS · built and debugged with Claude Code</sub>

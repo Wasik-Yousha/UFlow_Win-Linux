@@ -11,6 +11,10 @@ public sealed class AppPaths
     public string ModelsRoot => Path.Combine(Root, "models");
     public string ParakeetDir => Path.Combine(ModelsRoot, "parakeet-v2");
     public string LogsDir => Path.Combine(Root, "logs");
+    /// <summary>The dictionary is a plain text file the user may edit directly.</summary>
+    public string DictionaryFile => Path.Combine(Root, DictionaryStore.FileName);
+    public string HistoryFile => Path.Combine(Root, "history.json");
+    public string SettingsFile => Path.Combine(Root, "settings.json");
 
     public AppPaths(string localAppDataRoot)
     {

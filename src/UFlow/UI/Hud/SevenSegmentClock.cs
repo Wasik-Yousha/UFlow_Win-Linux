@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using UFlow.UI;
 
 namespace UFlow.UI.Hud;
 
 /// <summary>
-/// Classic seven-segment "MM:SS" counter, drawn with polygons. Placeholder
-/// palette (cream on dark) until the Phase-4 token port.
+/// Classic seven-segment "MM:SS" counter, drawn as segments rather than glyphs
+/// so the unlit segments stay faintly visible behind the lit ones — which is
+/// what makes it read as an LED panel instead of a digital clock font.
 /// </summary>
 public sealed class SevenSegmentClock : Control
 {
@@ -69,8 +71,8 @@ public sealed class SevenSegmentClock : Control
     private static void DrawDigit(DrawingContext ctx, double x, int digit)
     {
         const double w = 16, h = 32, t = 3.2;
-        var on = new SolidColorBrush(Color.Parse("#F2E8D5"));
-        var off = new SolidColorBrush(Color.Parse("#2E2E30"));
+        var on = Tok.C.LedOn;
+        var off = Tok.C.LedOff;
         var segs = DigitSegments[digit];
 
         void Seg(int idx, Rect r)
@@ -87,7 +89,7 @@ public sealed class SevenSegmentClock : Control
 
     private static void DrawColon(DrawingContext ctx, double x)
     {
-        var on = new SolidColorBrush(Color.Parse("#F2E8D5"));
+        var on = Tok.C.LedOn;
         ctx.FillRectangle(on, new Rect(x + 3, 10, 4, 4), 2);
         ctx.FillRectangle(on, new Rect(x + 3, 26, 4, 4), 2);
     }

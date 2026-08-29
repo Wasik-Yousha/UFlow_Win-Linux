@@ -42,6 +42,8 @@ public sealed class SessionController : IDisposable
     private readonly AudioCaptureService _audio = new();
     private readonly ClipboardPaster _paster = new();
     private readonly ParakeetEngine _engine;
+    private readonly DictionaryService _dictionary;
+    private readonly HistoryStore _history;
     private readonly Channel<byte> _toggles;
     private readonly CancellationTokenSource _lifetime = new();
 
@@ -65,15 +67,21 @@ public sealed class SessionController : IDisposable
     /// <summary>When the current recording started; null when idle.</summary>
     public DateTimeOffset? RecordingStartedAt { get; private set; }
 
-    public SessionController(ParakeetEngine engine)
+    /// <summary>A finished dictation landed in history; the window refreshes on it.</summary>
+    public event Action<TranscriptEntry>? TranscriptAdded;
+
+    public SessionController(ParakeetEngine engine, DictionaryService dictionary, HistoryStore history)
     {
         _engine = engine;
+        _dictionary = dictionary;
+        _history = history;
         _toggles = Channel.CreateUnbounded<byte>(new UnboundedChannelOptions
         {
             SingleReader = true,
             SingleWriter = true,
         });
         _audio.LevelChanged += level => MicLevel?.Invoke(level);
+        StartToggleLoop(_toggles.Reader); // window's own RECORD/STOP keys
     }
 
     public void AttachToHook(KeyboardHook hook) => StartToggleLoop(hook.ToggleReader);
@@ -85,14 +93,35 @@ public sealed class SessionController : IDisposable
             try
             {
                 await foreach (var _ in reader.ReadAllAsync(_lifetime.Token))
-                    HandleToggle();
+                {
+                    // This loop is the one chokepoint both the hotkey and the
+                    // window route through: an unhandled exception here would
+                    // otherwise kill the loop permanently, silently deafening
+                    // the app to every future toggle until restart.
+                    try { HandleToggle(); }
+                    catch (Exception ex)
+                    {
+                        Log.Error("session", $"toggle handling failed: {ex.GetType().Name}");
+                        lock (_stateLock) { _phase = DictationPhase.Idle; }
+                        SetError("Dictation failed unexpectedly. Try again.");
+                    }
+                }
             }
             catch (OperationCanceledException) { }
         }, _lifetime.Token);
     }
 
-    /// <summary>Manual start/stop for tests and future window controls.</summary>
-    public void ToggleNow() => _toggles.Writer.TryWrite(1);
+    /// <summary>Manual start/stop from the window's RECORD / STOP keys. Text from
+    /// a window-started recording goes to history instead of being pasted —
+    /// pasting into ourselves is not what anyone wants.</summary>
+    public void ToggleNow(DictationSource source = DictationSource.Window)
+    {
+        _pendingSource = source;
+        _toggles.Writer.TryWrite(1);
+    }
+
+    private DictationSource _pendingSource = DictationSource.Hotkey;
+    private DictationSource _sessionSource = DictationSource.Hotkey;
 
     /// <summary>Keyboard hook could not start: surface it, keep the agent alive.</summary>
     public void ReportHookFailure(string reason)
@@ -107,6 +136,8 @@ public sealed class SessionController : IDisposable
             switch (_phase)
             {
                 case DictationPhase.Idle:
+                    _sessionSource = _pendingSource;
+                    _pendingSource = DictationSource.Hotkey; // hook pings carry no source
                     BeginRecording();
                     break;
 
@@ -154,6 +185,7 @@ public sealed class SessionController : IDisposable
             try
             {
                 var samples = _audio.Stop();
+                var seconds = samples.Length / 16000.0; // capture is 16 kHz mono
                 if (samples.Length < 1600 / 2) // < ~50 ms: treat as empty tap
                 {
                     Log.Info("session", "empty dictation; touching nothing");
@@ -172,7 +204,23 @@ public sealed class SessionController : IDisposable
                     return;
                 }
 
-                var result = _paster.Paste(text, _foregroundAtStart);
+                // The dictionary's guaranteed half: biasing the engine is only a
+                // hint, this pass is what actually makes the text right.
+                var (corrected, corrections) = _dictionary.Correct(text);
+                if (corrections.Count > 0)
+                    Log.Info("session", $"dictionary applied {corrections.Count} correction(s)");
+
+                Record(corrected, corrections, seconds);
+
+                if (_sessionSource == DictationSource.Window)
+                {
+                    Log.Info("session", "window-started dictation; kept in history, nothing pasted");
+                    SetError(null);
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
+
+                var result = _paster.Paste(corrected, _foregroundAtStart);
                 Log.Info("session", $"paste result={result}");
                 SetError(null);
                 Finish(DictationPhase.Idle);
@@ -189,6 +237,23 @@ public sealed class SessionController : IDisposable
                 Finish(DictationPhase.Idle);
             }
         });
+    }
+
+    /// <summary>History records the text, never the audio.</summary>
+    private void Record(string text, IReadOnlyList<AppliedCorrection> corrections, double seconds)
+    {
+        try
+        {
+            var entry = new TranscriptEntry(
+                DateTimeOffset.Now, text, corrections, _sessionSource, seconds);
+            _history.Add(entry);
+            TranscriptAdded?.Invoke(entry);
+        }
+        catch (Exception ex)
+        {
+            // History is a convenience; losing an entry must never lose the paste.
+            Log.Warn("session", $"history write failed: {ex.GetType().Name}");
+        }
     }
 
     private static string Friendly(Exception ex) => ex switch

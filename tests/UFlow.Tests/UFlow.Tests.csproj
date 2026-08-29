@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" Version="11.3.20" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
@@ -16,6 +17,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\UFlow.Core\UFlow.Core.csproj" />
+    <!-- The UI project is win-x64/WinExe; referenced here only so the window can
+         be constructed headlessly. Its Windows-only pieces stay unloaded. -->
+    <ProjectReference Include="..\..\src\UFlow\UFlow.csproj" />
   </ItemGroup>
 
 </Project>

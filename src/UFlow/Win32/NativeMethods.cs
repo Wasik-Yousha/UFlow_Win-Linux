@@ -35,12 +35,15 @@ internal static partial class NativeMethods
     internal static extern IntPtr SetWindowsHookExW(int idHook,
         LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
 
+    // No A/W variants exist for the hook-chain calls — user32 exports exactly
+    // "UnhookWindowsHookEx" and "CallNextHookEx". A W suffix here is an
+    // EntryPointNotFoundException on every keystroke (fixed in v0.3.3).
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool UnhookWindowsHookExW(IntPtr hhk);
+    internal static extern bool UnhookWindowsHookEx(IntPtr hhk);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr CallNextHookExW(IntPtr hhk, int nCode,
+    internal static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode,
         IntPtr wParam, IntPtr lParam);
 
     // GetModuleHandleW lives in kernel32, NOT user32 — a wrong module here
@@ -73,6 +76,14 @@ internal static partial class NativeMethods
 
     [DllImport("kernel32.dll")]
     internal static extern uint GetCurrentThreadId();
+
+    // A WinExe has no console, so --self-check output would vanish. Borrow the
+    // launching shell's console when there is one.
+    internal const uint AttachParentProcess = 0xFFFFFFFF;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool AttachConsole(uint processId);
 
     // ---------- Window placement / styles (HUD) ----------
     internal const int GwlExStyle = -20;

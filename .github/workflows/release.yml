@@ -1,0 +1,55 @@
+# Tag a version -> UFlow.exe is built on a real Windows runner and attached
+# to the GitHub Release. No manual upload step, no local Windows box needed.
+#   git tag v0.3.3 && git push origin v0.3.3
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - run: dotnet test tests/UFlow.Tests/UFlow.Tests.csproj -c Release
+
+      - run: >
+          dotnet publish src/UFlow/UFlow.csproj -c Release -r win-x64
+          --self-contained true -o out
+
+      # Proves every P/Invoke entry point resolves against the real user32/
+      # kernel32 before anything ships. This is the check that would have
+      # caught CallNextHookExW (v0.3.2) on CI instead of on a user's desktop.
+      - name: Verify Win32 entry points resolve
+        shell: pwsh
+        run: |
+          # A runner has no mic and no model, so the overall exit code is not a
+          # useful gate — but the entry-point line must be PASS.
+          $out = & ./out/UFlow.exe --self-check 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'PASS\s+all Win32 entry points resolve') {
+            throw "Win32 entry point check did not pass"
+          }
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          (Get-FileHash out/UFlow.exe -Algorithm SHA256).Hash.ToLower() + "  UFlow.exe" |
+            Out-File -Encoding ascii out/SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            out/UFlow.exe
+            out/SHA256SUMS
+          generate_release_notes: true

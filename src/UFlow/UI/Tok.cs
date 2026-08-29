@@ -1,0 +1,276 @@
+using Avalonia.Media;
+
+namespace UFlow.UI;
+
+/// <summary>
+/// The single source of truth for every visual value. Views pull from
+/// <c>Tok.*</c> and never inline a colour, size, radius or duration.
+///
+/// Two zones exist and are named separately because they are different
+/// materials, not different shades:
+///   CHASSIS — the boombox hardware deck at the top of the window.
+///   SCREEN  — the content area below it (list, search, dictionary).
+///
+/// Avalonia resolves a brush once, when the control is built, so
+/// <see cref="IsDark"/> is set before the window is constructed and every
+/// token reads it. Flipping the theme rebuilds the window.
+/// </summary>
+public static class Tok
+{
+    /// <summary>Set before any brush is read. Settings drives it, and can be
+    /// pinned light or dark independently of the Windows app theme.</summary>
+    public static bool IsDark { get; set; }
+
+    private static Color Rgb(uint rgb) =>
+        Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
+
+    private static Color Dyn(uint light, uint dark) => Rgb(IsDark ? dark : light);
+
+    private static IBrush B(uint light, uint dark) => new SolidColorBrush(Dyn(light, dark));
+    private static IBrush Fixed(uint rgb) => new SolidColorBrush(Rgb(rgb));
+    private static IBrush Alpha(uint light, uint dark, double o) =>
+        new SolidColorBrush(Dyn(light, dark), o);
+
+    // ---------------------------------------------------------------------
+    // Brand — fixed in both appearances, sampled from the logo
+    // ---------------------------------------------------------------------
+    public static class Brand
+    {
+        public static Color Vermilion => Rgb(0xD5391B);
+        public static Color Teal => Rgb(0x0A444F);
+        public static Color Amber => Rgb(0xE88E14);
+        public static Color Cream => Rgb(0xFDF1D3);
+        public static Color Umber => Rgb(0x7A4A2B);
+
+        /// <summary>Row accent cycle (dictionary dots, transcript mic avatars).</summary>
+        public static IBrush Cycled(int index) =>
+            new SolidColorBrush(new[] { Vermilion, Teal, Amber, Umber }[Math.Abs(index) % 4]);
+    }
+
+    // ---------------------------------------------------------------------
+    // Colour
+    // ---------------------------------------------------------------------
+    public static class C
+    {
+        // Chassis: the hardware deck
+        public static IBrush ChassisTop => B(0xF7EEE0, 0x2A2724);
+        public static IBrush ChassisBottom => B(0xE8D9C2, 0x171614);
+        public static IBrush ChassisEdgeHi => B(0xFFFBF2, 0x6E655C);
+        public static IBrush ChassisEdgeLo => B(0xC9B79C, 0x000000);
+        public static IBrush PanelFace => B(0xEFE3D1, 0x2C2925);
+        public static IBrush PanelWell => B(0xE2D3BC, 0x1A1815);
+        public static IBrush PanelRule => B(0xD3C0A3, 0x3A3632);
+        public static IBrush Grille => B(0xB9A98F, 0x3A3733);
+        public static IBrush GrilleRing => B(0x9C8A6E, 0x5A544D);
+        public static IBrush PlateFace => B(0xEDE0CB, 0x201E1B);
+
+        // Screen: the content area
+        public static IBrush AppBg => B(0xF6ECDE, 0x141312);
+        public static IBrush Surface => B(0xF4EADC, 0x1B1A18);
+        public static IBrush SurfaceRaised => B(0xEFE4D2, 0x232120);
+        public static IBrush Field => B(0xFBF4E9, 0x0F0F0E);
+        public static IBrush Divider => B(0xDCCBB1, 0x2A2825);
+        public static IBrush Hairline => B(0xE3D5BE, 0x262421);
+
+        // Text
+        public static IBrush TextPrimary => B(0x2B2018, 0xE8E8E3);
+        public static IBrush TextSecondary => B(0x6F6154, 0xA09A93);
+        public static IBrush TextTertiary => B(0xA8967F, 0x6E6862);
+        public static IBrush TextOnAccent => Fixed(0xFDF1D3);
+
+        // Accent & semantic
+        public static IBrush Accent => B(0xCC330D, 0xF4452A);
+        public static IBrush AccentPressed => B(0xA82708, 0xD63A22);
+        public static IBrush EngineTag => B(0x26747E, 0xA8C4C9);
+        public static IBrush Corrected => B(0xC87A0C, 0xEDAB59);
+        public static IBrush Warning => B(0xB5651D, 0xE8A33C);
+        public static IBrush Danger => B(0xCC330D, 0xF4452A);
+        public static IBrush FocusRing => Alpha(0xCC330D, 0xF4452A, 0.45);
+
+        // Transport hardware
+        public static IBrush RecordTop => B(0xD2542C, 0xB5301B);
+        public static IBrush RecordBottom => B(0xA83A1B, 0x7E2011);
+        public static IBrush RecordBezel => B(0x8E5A3E, 0x4A423C);
+        public static IBrush RecordCap => B(0xF2E7D6, 0xE24A32);
+        public static IBrush StopTop => B(0x8A8276, 0x3E3C3A);
+        public static IBrush StopBottom => B(0x6E665C, 0x2A2927);
+        public static IBrush StopCap => B(0xE6DDD0, 0xBDB8B2);
+
+        // LED / counter
+        public static IBrush LedWindow => B(0x26221E, 0x1C1917);
+        public static IBrush LedOn => Fixed(0xFE4A29);
+        public static IBrush LedOff => new SolidColorBrush(Rgb(0xFE4A29), 0.09);
+        public static IBrush LedLamp => Fixed(0xFF3B1E);
+        public static IBrush LedLampOff => B(0x8A5A4C, 0x4A2A22);
+        /// <summary>Lit green while the microphone is actually open.</summary>
+        public static IBrush MicLive => B(0x3E8E52, 0x5FBE72);
+        public static IBrush MicIdle => B(0xB9A98F, 0x2A2724);
+
+        // VU meter
+        public static IBrush MeterFace => B(0xEAD6B3, 0xCDB289);
+        public static IBrush MeterInk => B(0x3B2F20, 0x33291C);
+        public static IBrush MeterDanger => B(0xC02A12, 0xD03217);
+        public static IBrush MeterGlass => new SolidColorBrush(Colors.White, 0.16);
+        public static IBrush MeterBezel => B(0xB09A78, 0x151310);
+    }
+
+    // ---------------------------------------------------------------------
+    // Gradients — hardware surfaces only
+    // ---------------------------------------------------------------------
+    public static class Grad
+    {
+        private static LinearGradientBrush Vertical(IBrush top, IBrush bottom) => new()
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+            EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(((SolidColorBrush)top).Color, 0),
+                new GradientStop(((SolidColorBrush)bottom).Color, 1),
+            },
+        };
+
+        public static IBrush Chassis => Vertical(C.ChassisTop, C.ChassisBottom);
+        public static IBrush Record => Vertical(C.RecordTop, C.RecordBottom);
+        public static IBrush Stop => Vertical(C.StopTop, C.StopBottom);
+    }
+
+    // ---------------------------------------------------------------------
+    // Type — hardware labels are condensed with wide tracking, like silkscreen
+    // printing on a cassette deck. Body copy stays plain so long transcripts
+    // remain readable.
+    // ---------------------------------------------------------------------
+    public sealed record TypeStyle(
+        double Size, FontWeight Weight, double Tracking, bool Uppercase,
+        double LineSpacing = 0, bool Condensed = false);
+
+    /// <summary>
+    /// Windows font stacks. Bahnschrift ships with Windows 10 1709 and later
+    /// and is the only condensed grotesque that is reliably present, which is
+    /// what makes the deck labels read as silkscreen rather than UI chrome.
+    /// Segoe UI is the fallback everywhere.
+    /// </summary>
+    public static class F
+    {
+        public static readonly FontFamily Hardware =
+            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI");
+        public static readonly FontFamily Ui =
+            new("Segoe UI Variable Text, Segoe UI");
+    }
+
+    public static class T
+    {
+        /// <summary>"UFLOW" in the window title bar.</summary>
+        public static readonly TypeStyle Wordmark = new(14, FontWeight.SemiBold, 5.5, true);
+        /// <summary>"TRANSPORT", "LEVEL", "COUNTER" — silkscreened module labels.</summary>
+        public static readonly TypeStyle Hardware = new(9.5, FontWeight.Medium, 2.2, true, Condensed: true);
+        /// <summary>"MIC", "MIN", "SEC", "REC" — the smallest deck labels.</summary>
+        public static readonly TypeStyle HardwareSm = new(8, FontWeight.Medium, 1.4, true, Condensed: true);
+        /// <summary>"TRANSCRIPTIONS" / "DICTIONARY" tabs.</summary>
+        public static readonly TypeStyle Tab = new(11.5, FontWeight.SemiBold, 1.3, true);
+        /// <summary>Engine label, "CORRECTED".</summary>
+        public static readonly TypeStyle Meta = new(11, FontWeight.SemiBold, 0.7, true);
+        /// <summary>Transcript body copy.</summary>
+        public static readonly TypeStyle Body = new(13, FontWeight.Normal, 0, false, 4);
+        /// <summary>Dictionary term / replacement text.</summary>
+        public static readonly TypeStyle Term = new(13, FontWeight.Medium, 0, false);
+        /// <summary>"3:19PM" — timestamps and inline figures.</summary>
+        public static readonly TypeStyle Caption = new(10.5, FontWeight.Medium, 0.5, false);
+        /// <summary>"5 RECORDINGS", "11 ENTRIES" — the count in a list footer.</summary>
+        public static readonly TypeStyle Count = new(10.5, FontWeight.Medium, 1.0, true);
+        /// <summary>"COPY", "+ ADD", "DELETE ALL", "EDIT", "OFF".</summary>
+        public static readonly TypeStyle Button = new(10.5, FontWeight.SemiBold, 1.0, true);
+        /// <summary>"TERM" / "FIX" type badges.</summary>
+        public static readonly TypeStyle Micro = new(9, FontWeight.Medium, 1.6, true, Condensed: true);
+        /// <summary>Model plate text under the nameplate.</summary>
+        public static readonly TypeStyle Plate = new(7.5, FontWeight.Medium, 1.2, true, Condensed: true);
+
+        // Counter digits are drawn as seven-segment shapes, not glyphs.
+        public const double LedDigitHeight = 34;
+        public const double LedDigitWidth = 20;
+        public const double LedSegment = 4;
+    }
+
+    /// <summary>2pt base grid.</summary>
+    public static class S
+    {
+        public const double S2 = 2, S4 = 4, S6 = 6, S8 = 8, S12 = 12,
+                            S16 = 16, S20 = 20, S24 = 24, S32 = 32, S40 = 40;
+    }
+
+    public static class R
+    {
+        public const double Chip = 2;     // correction chips, TERM/FIX badges
+        public const double Panel = 4;    // deck modules, LED window
+        public const double Card = 6;     // list rows, transport buttons
+        public const double Control = 8;  // search field, tabs
+        public const double Deck = 12;    // window / chassis outer
+        public const double Pill = 999;
+    }
+
+    public static class W
+    {
+        public const double Hairline = 1;
+        public const double Medium = 1.5;
+        public const double Bezel = 2;
+        public const double Focus = 2;
+        public const double MeterNeedle = 1.5;
+        public const double MeterTick = 1;
+    }
+
+    public static class M
+    {
+        /// <summary>REC lamp blink period while recording (seconds).</summary>
+        public const double LampBlink = 1.1;
+
+        // VU ballistics. A real meter is not a linear follower: it snaps toward
+        // a peak and falls back slowly. These are the calibration knobs — raise
+        // NeedleRelease for a lazier needle, lower NeedleAttack for a twitchier
+        // one. Do not "simplify" these into one constant; the asymmetry is the
+        // whole point and it is tuned by ear.
+        public const double NeedleAttack = 0.045;
+        public const double NeedleRelease = 0.32;
+        public const double NeedleRefreshHz = 60;
+    }
+
+    /// <summary>Fixed hardware geometry.</summary>
+    public static class L
+    {
+        public const double WindowMinWidth = 880;
+        public const double WindowMinHeight = 620;
+        public const double DeckHeight = 200;
+        public const double NamePlateHeight = 34;
+        public const double TabStripHeight = 44;
+        public const double SearchHeight = 36;
+        public const double FooterHeight = 34;
+        public const double RowMinHeight = 44;
+        public const double LogoMarkSize = 72;
+
+        // The floating recorder bar shown while dictating into another app.
+        public const double HudWidth = 276;
+        public const double HudHeight = 38;
+        public const int HudBarCount = 28;
+        public const double HudBarWidth = 2.5;
+        public const double HudWaveHeight = 18;
+    }
+
+    /// <summary>
+    /// Applies a full type token — size, weight, tracking and casing together —
+    /// so no component sets any of them individually.
+    /// </summary>
+    public static Avalonia.Controls.TextBlock Text(string text, TypeStyle style, IBrush? brush = null)
+    {
+        var tb = new Avalonia.Controls.TextBlock
+        {
+            Text = style.Uppercase ? text.ToUpperInvariant() : text,
+            FontFamily = style.Condensed ? F.Hardware : F.Ui,
+            FontSize = style.Size,
+            FontWeight = style.Weight,
+            Foreground = brush ?? C.TextPrimary,
+        };
+        // Avalonia expresses tracking as em-relative letter spacing.
+        if (style.Tracking != 0) tb.LetterSpacing = style.Tracking;
+        if (style.LineSpacing != 0) tb.LineHeight = style.Size + style.LineSpacing;
+        return tb;
+    }
+}
