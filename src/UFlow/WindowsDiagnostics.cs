@@ -68,6 +68,28 @@ internal static class WindowsDiagnostics
                 : Enumerable.Empty<string?>();
             output.WriteLine($"INFO  base directory: {baseDir}");
             output.WriteLine($"INFO  dlls there: {string.Join(", ", dlls)}");
+
+            // AppContext.BaseDirectory is the exe's own folder, not where a
+            // self-contained single-file app actually self-extracts bundled
+            // natives (default %TEMP%\.net\<app>\<bundle-id>\, unless
+            // DOTNET_BUNDLE_EXTRACT_BASE_DIR overrides it) — list that too,
+            // so a real Windows run can show whether the DLL made it to disk
+            // at all versus being written and then removed by something else.
+            var netExtractRoot = Environment.GetEnvironmentVariable("DOTNET_BUNDLE_EXTRACT_BASE_DIR")
+                is { Length: > 0 } dir ? dir : Path.Combine(Path.GetTempPath(), ".net");
+            if (Directory.Exists(netExtractRoot))
+            {
+                foreach (var appDir in Directory.GetDirectories(netExtractRoot, "UFlow*"))
+                foreach (var bundleDir in Directory.GetDirectories(appDir))
+                {
+                    var found = Directory.GetFiles(bundleDir, "*.dll").Select(Path.GetFileName);
+                    output.WriteLine($"INFO  extracted at {bundleDir}: {string.Join(", ", found)}");
+                }
+            }
+            else
+            {
+                output.WriteLine($"INFO  no extraction root at {netExtractRoot}");
+            }
         }
         catch (Exception ex)
         {
