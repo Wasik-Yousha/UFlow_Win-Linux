@@ -2,9 +2,9 @@
   <img src="Assets/icons/UFlow-icon-1024.png" width="88" alt="">
 </p>
 
-<h1 align="center">UFlow for Windows</h1>
+<h1 align="center">UFlow for Windows and Linux</h1>
 
-Dictation for Windows that looks like a boombox.
+Dictation for Windows and Linux that looks like a boombox.
 Press **Right-Ctrl + Y**,   talk,   press it again to STOP. The text lands where your cursor was, instantly.
 
 ### Too broke for Wispr Flow? Same. That's the entire origin story.
@@ -13,7 +13,7 @@ Press **Right-Ctrl + Y**,   talk,   press it again to STOP. The text lands where
 
 **Fast.** The model runs on your machine, not on somebody's GPU in Virginia. Transcription happens right after you stop talking — no upload, no queue, no spinner.
 
-**[Download UFlow](../../releases/latest)** · Windows 10/11 x64 · your voice never leaves the machine
+**[Download UFlow](../../releases/latest)** · Windows 10/11 x64 · Linux x64 · your voice never leaves the machine
 
 A pixel-faithful port of [UFlow for macOS](https://github.com/Wasik-Yousha/UFlow), rebuilt on .NET 8 + Avalonia 11 with NVIDIA Parakeet TDT 0.6B v2 (int8 ONNX) via sherpa-onnx.
 
@@ -28,6 +28,7 @@ A pixel-faithful port of [UFlow for macOS](https://github.com/Wasik-Yousha/UFlow
 | 3 | History + the dictionary correction engine | ✅ built, 21 behaviour cases green |
 | 4 | Boombox main window (deck, VU meter, transcriptions, dictionary) | ✅ built, needs your Windows eyes |
 | 5 | Inno Setup installer, autostart polish | ⏳ |
+| Linux | X11 chord grab · PulseAudio/PipeWire capture · XTest paste · XDG autostart · `--toggle` for Wayland | ✅ built and cross-compiled, **not yet run on a real Linux desktop** — needs validation |
 
 ## Why it looks like this
 
@@ -39,7 +40,7 @@ The VU needle is real. It reads your actual mic level, with proper ballistics �
 
 Hit `Right-Ctrl`+`Y` anywhere. Say your thing. Hit it again. Your words get typed into whatever you were using — the email, the terminal, the text field. Not the clipboard. Where the cursor actually was.
 
-That's toggle mode, the default. Hold-to-talk is also built in — recording runs only while the chord is physically held, and stops the instant you let go — switch to it by setting `"HotkeyMode": "Hold"` in `%LOCALAPPDATA%\UFlow\settings.json` (same philosophy as the dictionary: a plain, hand-editable file, no settings dialog needed for a two-value switch).
+That's toggle mode, the default. Hold-to-talk is also built in — recording runs only while the chord is physically held, and stops the instant you let go — switch to it by setting `"HotkeyMode": "Hold"` in `%LOCALAPPDATA%\UFlow\settings.json` (`~/.local/share/UFlow/settings.json` on Linux; same philosophy as the dictionary: a plain, hand-editable file, no settings dialog needed for a two-value switch).
 
 If you'd rather see what you're doing, the tray icon (or **Open UFlow**) opens the boombox: the hardware deck with RECORD/STOP, the VU meter, and the seven-segment counter — then TRANSCRIPTIONS and DICTIONARY below it.
 
@@ -47,7 +48,7 @@ Recordings started from the window go to history instead of being typed somewher
 
 <img src="docs/screenshots/window-dark.png" width="820" alt="UFlow's boombox window, dark appearance">
 
-Light and dark are switchable in **Settings**, independently of Windows.
+Light and dark are switchable in **Settings**, independently of the OS theme.
 
 ## The dictionary
 
@@ -68,7 +69,8 @@ When something gets corrected, the history tells you:
 The dictionary is just a text file. Edit it in the app or in your editor, whichever:
 
 ```
-%LOCALAPPDATA%\UFlow\dictionary.txt
+%LOCALAPPDATA%\UFlow\dictionary.txt          (Windows)
+~/.local/share/UFlow/dictionary.txt         (Linux)
 ```
 
 ```
@@ -115,6 +117,28 @@ $expected = (Invoke-RestMethod https://github.com/Wasik-Yousha/UFlow_Win-Linux/r
 
 `True` means the file you have is byte-for-byte the one built on CI. It confirms the download arrived intact — it is not a signature, and it is not a substitute for code signing.
 
+### Linux
+
+One file again: grab **`UFlow-linux-x64`** from [**Releases**](../../releases/latest), make it executable, run it.
+
+```sh
+curl -LO https://github.com/Wasik-Yousha/UFlow_Win-Linux/releases/latest/download/UFlow-linux-x64
+chmod +x UFlow-linux-x64
+./UFlow-linux-x64
+```
+
+First launch adds UFlow to your app menu and to login autostart (`~/.config/autostart/uflow.desktop`), and opens the window — stock GNOME has no tray icon, so on Linux the window is how you know it's running. It needs X11, Xtst and PulseAudio-client libraries, which every mainstream desktop install already has (PipeWire desktops included — it serves the PulseAudio API).
+
+Verify it with `sha256sum -c UFlow-linux-x64.sha256` after downloading that file from the same release.
+
+**X11 sessions** get the full experience: Right-Ctrl + Y anywhere, text pasted at the cursor. Terminals get Ctrl+Shift+V instead of Ctrl+V, because that's what they listen for.
+
+**Wayland sessions** (the default on recent GNOME and KDE) deliberately don't let apps grab global keys or type into other apps. So:
+
+- Right-Ctrl + Y only works while an X11/XWayland app is focused. For a real global shortcut, bind `/path/to/UFlow-linux-x64 --toggle` in your desktop's keyboard settings (GNOME: Settings → Keyboard → Custom Shortcuts). Each press starts or stops dictation in the running app.
+- Pasting into native Wayland apps needs [`ydotool`](https://github.com/ReimuNotMoe/ydotool) (any compositor) or `wtype` (wlroots compositors like Sway). Without either, the transcript lands on the clipboard and you press Ctrl+V yourself.
+- Or pick "Ubuntu on Xorg" / "Plasma (X11)" at the login screen and none of this applies.
+
 ### First run
 
 Downloads the speech model (~661 MB) quietly inside the app — no browser, no popups, resumable. Then: Right-Ctrl + Y anywhere, talk, Right-Ctrl + Y again.
@@ -143,7 +167,9 @@ dotnet test tests/UFlow.Tests/UFlow.Tests.csproj
 scripts/make-handoff.sh
 ```
 
-`UFlow.exe --self-check` runs the pure-logic battery (plus native/mic/model checks when run on real Windows) — the same check CI runs before every release ships.
+`UFlow.exe --self-check` runs the pure-logic battery (plus native/mic/model checks when run on real Windows) — the same check CI runs before every release ships. On Linux, `./UFlow-linux-x64 --self-check` checks the X display, the Ctrl+Y grab, the speech natives and the sound-server library instead.
+
+`scripts/make-handoff.sh` cross-compiles both `UFlow.exe` and the Linux binary from any OS.
 
 ## How it was built
 
@@ -159,9 +185,11 @@ src/UFlow.Core/       pure logic: chord state machine (toggle + hold-to-talk),
                       model manifest, paths, event-only logging, self-check
                       battery, the dictionary correction engine, transcript
                       sanitizer, history and settings (all pure, all unit-tested)
-src/UFlow/            Windows shell: WH_KEYBOARD_LL hook, WASAPI capture,
-                      Parakeet engine, first-run downloader, clipboard
-                      paste-injection, session controller, tray, HUD
+src/UFlow/            desktop shell: WH_KEYBOARD_LL hook / X11 key grab,
+                      WASAPI / PulseAudio capture, Parakeet engine, first-run
+                      downloader, clipboard paste-injection (SendInput / XTest),
+                      session controller, tray, HUD
+src/UFlow/Linux/      Xlib/XTest interop (the twin of src/UFlow/Win32/)
 src/UFlow/UI/         Tok.cs (every colour, size, radius and duration),
                       the boombox window, and the deck hardware controls
 tests/UFlow.Tests/    cross-platform unit tests (pure logic)
@@ -177,8 +205,8 @@ docs/                 testing checklist, notes, README screenshots
 
 - The microphone is used **only while recording**.
 - Audio and transcripts never leave the machine. Ever. There is nothing to send them to.
-- Transcripts are stored only on this machine, as plain JSON you can read or delete: `%LOCALAPPDATA%\UFlow\history.json`. **Delete all** empties it.
-- Logs record events and error codes, never words: `%LOCALAPPDATA%\UFlow\logs\uflow.log`.
+- Transcripts are stored only on this machine, as plain JSON you can read or delete: `%LOCALAPPDATA%\UFlow\history.json` (`~/.local/share/UFlow/history.json` on Linux). **Delete all** empties it.
+- Logs record events and error codes, never words: `%LOCALAPPDATA%\UFlow\logs\uflow.log` (`~/.local/share/UFlow/logs/uflow.log`).
 - Every transcript is stripped of control and escape characters before it's saved or pasted — a stray one, from the engine or from a dictionary replacement, could do something clever wherever it lands (terminal emulators especially).
 
 ## What's not there yet
@@ -189,12 +217,9 @@ docs/                 testing checklist, notes, README screenshots
 
 **Not code-signed**, see above.
 
-**x64 only.** Untested on ARM64 Windows.
+**x64 only.** Untested on ARM64 Windows; no ARM64 Linux build.
 
-**No Linux build yet**, despite the repo's name — everything here talks
-directly to Win32 (the hotkey, audio capture, paste-injection). A real port
-needs a second platform backend for each of those, not a config flag; see
-[LINUX-SUPPORT-PLAN.md](LINUX-SUPPORT-PLAN.md) for the proposed scope.
+**Linux is new and hasn't been run on a real desktop yet.** It builds, and CI checks the key grab and speech libraries under a virtual display, but nobody has dictated into a real app with it. Reports welcome. Wayland has the limits described above. Those come from Wayland itself, not from missing code here.
 
 ## License
 

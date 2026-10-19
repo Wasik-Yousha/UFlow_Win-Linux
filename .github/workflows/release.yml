@@ -1,5 +1,6 @@
-# Tag a version -> UFlow.exe is built on a real Windows runner and attached
-# to the GitHub Release. No manual upload step, no local Windows box needed.
+# Tag a version -> UFlow.exe is built on a real Windows runner, UFlow-linux-x64
+# on a real Linux runner, and both are attached to the GitHub Release. No
+# manual upload step, no local Windows or Linux box needed.
 #   git tag v0.3.3 && git push origin v0.3.3
 name: release
 
@@ -58,3 +59,40 @@ jobs:
             out/UFlow.exe
             out/SHA256SUMS
           generate_release_notes: true
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - run: dotnet test tests/UFlow.Tests/UFlow.Tests.csproj -c Release
+
+      - run: >
+          dotnet publish src/UFlow/UFlow.csproj -c Release -r linux-x64
+          --self-contained true -p:DebugType=None -o out
+
+      # The Linux twin of the Win32 entry-point gate: under a virtual X display
+      # the chord grab must succeed and the speech natives must load from the
+      # single-file bundle. No mic and no model on a runner, so the overall
+      # exit code is not the gate — these lines are.
+      - name: Verify X11 chord grab and speech natives
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libxtst6 libpulse0 >/dev/null
+          xvfb-run -a ./out/UFlow --self-check 2>&1 | tee selfcheck.txt || true
+          grep -E 'PASS\s+Right-Ctrl\+Y can be grabbed' selfcheck.txt
+          grep -E 'PASS\s+libsherpa-onnx-c-api\.so loads' selfcheck.txt
+
+      - name: Name and checksum
+        run: |
+          mv out/UFlow out/UFlow-linux-x64
+          (cd out && sha256sum UFlow-linux-x64 > UFlow-linux-x64.sha256)
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            out/UFlow-linux-x64
+            out/UFlow-linux-x64.sha256

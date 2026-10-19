@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -12,8 +13,9 @@ public sealed class MicUnavailableException : Exception
 }
 
 /// <summary>
-/// WASAPI shared-mode capture via NAudio, resampled to 16 kHz mono float for
-/// the model. Start() is near-instant (the contract's <150 ms bar): the mic
+/// Mic capture as 16 kHz mono float for the model: WASAPI shared mode via
+/// NAudio on Windows, the PulseAudio simple API on Linux (which PipeWire
+/// serves too). Start() is near-instant (the contract's <150 ms bar): the mic
 /// opens immediately; all model work waits until stop.
 /// </summary>
 public sealed class AudioCaptureService : IDisposable
@@ -36,6 +38,11 @@ public sealed class AudioCaptureService : IDisposable
     public void Start()
     {
         if (IsRecording) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            StartPulse();
+            return;
+        }
 
         MMDevice device;
         try
@@ -101,22 +108,31 @@ public sealed class AudioCaptureService : IDisposable
     /// </summary>
     public float[] Stop()
     {
-        if (!IsRecording || _capture is null || _resampler is null)
+        if (!IsRecording)
             return Array.Empty<float>();
 
-        try
+        if (OperatingSystem.IsWindows())
         {
-            _capture.StopRecording();
-            // RecordingStopped fires on the capture thread; bounded wait keeps
-            // this deterministic without risking a hang.
-            _stopEvent.Wait(2000);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("audio", $"stop failed: {ex.GetType().Name}");
-        }
+            if (_capture is null || _resampler is null)
+                return Array.Empty<float>();
+            try
+            {
+                _capture.StopRecording();
+                // RecordingStopped fires on the capture thread; bounded wait keeps
+                // this deterministic without risking a hang.
+                _stopEvent.Wait(2000);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("audio", $"stop failed: {ex.GetType().Name}");
+            }
 
-        DrainResampler(finalDrain: true);
+            DrainResampler(finalDrain: true);
+        }
+        else
+        {
+            StopPulse();
+        }
 
         IsRecording = false;
 
@@ -208,6 +224,102 @@ public sealed class AudioCaptureService : IDisposable
         _rawBuffer = null;
         _resampler = null;
         _stopEvent.Reset();
+    }
+
+    // ---------- Linux: PulseAudio simple API ----------
+    // The server converts to 16 kHz mono float itself, so there is no
+    // resampler on this path: what pa_simple_read returns is model-ready.
+
+    private const string LibPulseSimple = "libpulse-simple.so.0";
+    private const int ReadSamples = 512; // 32 ms: one HUD level tick per read
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PaSampleSpec { public int Format; public uint Rate; public byte Channels; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PaBufferAttr { public uint MaxLength, TLength, PreBuf, MinReq, FragSize; }
+
+    [DllImport(LibPulseSimple)]
+    private static extern IntPtr pa_simple_new(string? server, string name, int dir, string? dev,
+        string streamName, ref PaSampleSpec spec, IntPtr channelMap, ref PaBufferAttr attr, out int error);
+
+    [DllImport(LibPulseSimple)]
+    private static extern int pa_simple_read(IntPtr s, [Out] float[] data, nuint bytes, out int error);
+
+    [DllImport(LibPulseSimple)]
+    private static extern void pa_simple_free(IntPtr s);
+
+    private IntPtr _pulse;
+    private Thread? _pulseThread;
+    private volatile bool _pulseStop;
+
+    private void StartPulse()
+    {
+        var spec = new PaSampleSpec { Format = 5 /*FLOAT32LE*/, Rate = TargetSampleRate, Channels = 1 };
+        // Small fragments: the server's default for a record stream can be
+        // seconds, which would starve the live level meter.
+        var attr = new PaBufferAttr
+        {
+            MaxLength = uint.MaxValue, TLength = uint.MaxValue, PreBuf = uint.MaxValue, MinReq = uint.MaxValue,
+            FragSize = ReadSamples * sizeof(float),
+        };
+        int error;
+        try
+        {
+            _pulse = pa_simple_new(null, "UFlow", 2 /*PA_STREAM_RECORD*/, null, "Dictation",
+                ref spec, IntPtr.Zero, ref attr, out error);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            Log.Warn("audio", "libpulse-simple not available");
+            throw new MicUnavailableException("No sound server found. UFlow needs PulseAudio or PipeWire.");
+        }
+        if (_pulse == IntPtr.Zero)
+        {
+            Log.Warn("audio", $"no capture device: pulse error={error}");
+            throw new MicUnavailableException("No microphone found. Plug one in or pick it in your sound settings.");
+        }
+
+        _chunks.Clear();
+        _totalSamples = 0;
+        _pulseStop = false;
+        var stream = _pulse;
+        _pulseThread = new Thread(() => PulseReadLoop(stream)) { Name = "UFlow.Capture", IsBackground = true };
+        _pulseThread.Start();
+        IsRecording = true;
+        Log.Info("audio", "recording started format=16000Hz/1ch/pulse-float32");
+    }
+
+    private void PulseReadLoop(IntPtr stream)
+    {
+        var buf = new float[ReadSamples];
+        while (!_pulseStop)
+        {
+            if (pa_simple_read(stream, buf, (nuint)(buf.Length * sizeof(float)), out var error) < 0)
+            {
+                Log.Warn("audio", $"capture read failed: pulse error={error}");
+                return;
+            }
+            var chunk = (float[])buf.Clone();
+            _chunks.Add(chunk);
+            _totalSamples += chunk.Length;
+            EmitLevel(chunk);
+        }
+    }
+
+    private void StopPulse()
+    {
+        _pulseStop = true;
+        // One read is 32 ms. If the thread somehow is still inside the server
+        // after a second, leak the stream rather than free it under its feet.
+        if (_pulseThread?.Join(1000) == false)
+        {
+            Log.Error("audio", "capture thread did not stop; stream leaked");
+            _pulse = IntPtr.Zero;
+        }
+        if (_pulse != IntPtr.Zero) pa_simple_free(_pulse);
+        _pulse = IntPtr.Zero;
+        _pulseThread = null;
     }
 
     public void Dispose()

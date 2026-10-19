@@ -93,6 +93,9 @@ public sealed class TrayService : IDisposable
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage($"UFlow · {message}"));
     }
 
+    public void ShowNotice(string message) =>
+        Dispatcher.UIThread.Post(() => _toast?.ShowMessage(message));
+
     public void ShowAlreadyRunningNotice()
     {
         Dispatcher.UIThread.Post(() =>

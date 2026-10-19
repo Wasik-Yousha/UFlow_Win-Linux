@@ -1,18 +1,19 @@
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using UFlow.Core;
+using UFlow.Linux;
 
 namespace UFlow;
 
 /// <summary>
-/// `UFlow.exe --self-check` on a real Windows box: verifies the pieces we
-/// cannot exercise on the build machine — sherpa-onnx native loading, mic
+/// `UFlow --self-check` on a real machine: verifies the pieces we cannot
+/// exercise on the build machine — native loading, the global chord, mic
 /// enumeration, model artifacts. Read-only; never opens audio streams.
 /// </summary>
-internal static class WindowsDiagnostics
+internal static class Diagnostics
 {
     /// <summary>Returns true when nothing code-level is broken.</summary>
-    public static bool Run(TextWriter output)
+    public static bool Windows(TextWriter output)
     {
         if (!OperatingSystem.IsWindows())
             return true;
@@ -61,7 +62,7 @@ internal static class WindowsDiagnostics
             {
                 // Assembly-scoped overload: same resolution [DllImport] gets,
                 // including the single-file extraction directory.
-                var handle = NativeLibrary.Load(lib, typeof(WindowsDiagnostics).Assembly, null);
+                var handle = NativeLibrary.Load(lib, typeof(Diagnostics).Assembly, null);
                 var from = Core.Speech.NativeSearchPath.PathOf(handle) ?? "(path unknown)";
                 NativeLibrary.Free(handle);
                 output.WriteLine($"PASS  {lib} loads from {from}");
@@ -139,7 +140,103 @@ internal static class WindowsDiagnostics
             output.WriteLine($"WARN  WASAPI enumeration failed: {ex.Message}");
         }
 
-        // 3. Model artifacts state.
+        return Model(output) && ok;
+    }
+
+    /// <summary>The Linux twin: X display + chord grab, XTest, sound server,
+    /// speech natives. Missing pieces the user can install are WARN, not FAIL.</summary>
+    public static bool Linux(TextWriter output)
+    {
+        var ok = true;
+        var session = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "(unset)";
+        output.WriteLine($"INFO  session: {session}, DISPLAY={Environment.GetEnvironmentVariable("DISPLAY") ?? "(unset)"}, " +
+                         $"WAYLAND_DISPLAY={Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "(unset)"}");
+
+        // 1. X11: the hotkey and paste both need a display and these libraries.
+        foreach (var lib in new[] { "libX11.so.6", "libXtst.so.6" })
+        {
+            if (NativeLibrary.TryLoad(lib, out var h)) { NativeLibrary.Free(h); output.WriteLine($"PASS  {lib} loads"); }
+            else { output.WriteLine($"FAIL  {lib} missing — install your distro's libx11/libxtst package"); ok = false; }
+        }
+        try
+        {
+            var display = X11.OpenOwnedDisplay();
+            if (display == IntPtr.Zero)
+            {
+                output.WriteLine("WARN  cannot open the X display; run --self-check inside your desktop session");
+            }
+            else
+            {
+                try
+                {
+                    // Grab and immediately release the chord: proves nobody else owns it.
+                    var root = X11.XDefaultRootWindow(display);
+                    int y = X11.XKeysymToKeycode(display, X11.XkY);
+                    X11.XGrabKey(display, y, X11.ControlMask, root, 0, X11.GrabModeAsync, X11.GrabModeSync);
+                    X11.XSync(display, 0);
+                    var err = X11.TakeError(display);
+                    X11.XUngrabKey(display, y, X11.ControlMask, root);
+                    X11.XSync(display, 0);
+                    output.WriteLine(err == 0
+                        ? "PASS  Right-Ctrl+Y can be grabbed"
+                        : $"FAIL  Ctrl+Y grab refused (X error {err}){(err == X11.BadAccess ? " — another app owns it" : "")}");
+                    ok &= err == 0;
+                }
+                finally { X11.CloseOwnedDisplay(display); }
+            }
+        }
+        catch (Exception ex)
+        {
+            output.WriteLine($"FAIL  X11 probe error: {ex.GetType().Name}: {ex.Message}");
+            ok = false;
+        }
+        if (session.Equals("wayland", StringComparison.OrdinalIgnoreCase))
+        {
+            output.WriteLine("WARN  Wayland: Right-Ctrl+Y only works while an X11 app has focus. " +
+                             "Bind a desktop shortcut to `UFlow --toggle` for a global one.");
+            output.WriteLine(OnPath("ydotool") || OnPath("wtype")
+                ? "INFO  wtype/ydotool found: paste into native Wayland apps enabled"
+                : "INFO  no wtype/ydotool: native Wayland apps get the text on the clipboard (Ctrl+V)");
+        }
+
+        // 2. Speech natives, resolved the way the sherpa-onnx [DllImport]s resolve them.
+        foreach (var lib in new[] { "onnxruntime", "sherpa-onnx-c-api" })
+        {
+            try
+            {
+                var handle = NativeLibrary.Load(lib, typeof(Diagnostics).Assembly, null);
+                NativeLibrary.Free(handle);
+                output.WriteLine($"PASS  lib{lib}.so loads");
+            }
+            catch (Exception ex)
+            {
+                output.WriteLine($"FAIL  lib{lib}.so did not load: {ex.GetType().Name}: {ex.Message}");
+                ok = false;
+            }
+        }
+
+        // 3. Sound server client library (PulseAudio, or PipeWire's pulse shim).
+        if (NativeLibrary.TryLoad("libpulse-simple.so.0", out var pulse))
+        {
+            NativeLibrary.Free(pulse);
+            output.WriteLine("PASS  libpulse-simple.so.0 loads (PulseAudio / PipeWire capture)");
+        }
+        else
+        {
+            output.WriteLine("WARN  libpulse-simple.so.0 missing — install libpulse0 (works with PipeWire too)");
+        }
+
+        return Model(output) && ok;
+    }
+
+    private static bool OnPath(string tool) =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
+            .Any(dir => File.Exists(Path.Combine(dir, tool)));
+
+    /// <summary>Model artifacts state (both platforms).</summary>
+    private static bool Model(TextWriter output)
+    {
+        var ok = true;
         try
         {
             var paths = AppPaths.CreateDefault();

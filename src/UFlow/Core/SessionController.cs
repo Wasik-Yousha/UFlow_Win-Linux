@@ -3,7 +3,6 @@ using UFlow.Core.Audio;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
-using UFlow.Win32;
 
 namespace UFlow.Core;
 
@@ -40,7 +39,7 @@ public sealed record AgentStatus(
 public sealed class SessionController : IDisposable
 {
     private readonly AudioCaptureService _audio = new();
-    private readonly ClipboardPaster _paster = new();
+    private readonly ClipboardPaster _paster;
     private readonly ParakeetEngine _engine;
     private readonly DictionaryService _dictionary;
     private readonly HistoryStore _history;
@@ -70,8 +69,10 @@ public sealed class SessionController : IDisposable
     /// <summary>A finished dictation landed in history; the window refreshes on it.</summary>
     public event Action<TranscriptEntry>? TranscriptAdded;
 
-    public SessionController(ParakeetEngine engine, DictionaryService dictionary, HistoryStore history)
+    public SessionController(ParakeetEngine engine, DictionaryService dictionary, HistoryStore history,
+        Func<Avalonia.Input.Platform.IClipboard?>? clipboard = null)
     {
+        _paster = new ClipboardPaster(clipboard);
         _engine = engine;
         _dictionary = dictionary;
         _history = history;
@@ -181,7 +182,7 @@ public sealed class SessionController : IDisposable
     private void BeginRecording()
     {
         // Snapshot where the words should land BEFORE anything else.
-        _foregroundAtStart = NativeMethods.GetForegroundWindow();
+        _foregroundAtStart = ClipboardPaster.ForegroundWindow();
         try
         {
             _audio.Start(); // instant; model work waits until stop
@@ -190,10 +191,12 @@ public sealed class SessionController : IDisposable
             Log.Info("session", "recording");
             RaisePhase(DictationPhase.Recording);
         }
-        catch (MicUnavailableException)
+        catch (MicUnavailableException ex)
         {
             _phase = DictationPhase.Idle;
-            SetError("No microphone found. Plug one in or pick it in Windows sound settings.");
+            SetError(OperatingSystem.IsWindows()
+                ? "No microphone found. Plug one in or pick it in Windows sound settings."
+                : ex.Message);
         }
     }
 

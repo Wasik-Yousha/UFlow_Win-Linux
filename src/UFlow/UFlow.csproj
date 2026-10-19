@@ -13,7 +13,7 @@
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <RootNamespace>UFlow</RootNamespace>
     <AssemblyName>UFlow</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\Assets\icons\UFlow.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

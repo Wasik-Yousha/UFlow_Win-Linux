@@ -3,7 +3,8 @@ using UFlow.Core;
 
 namespace UFlow.Win32;
 
-/// <summary>Native fatal-error dialog that works even if no UI framework came up.</summary>
+/// <summary>Native fatal-error dialog that works even if no UI framework came up.
+/// On Linux: stderr, plus zenity/kdialog when the desktop has one.</summary>
 internal static class FatalErrorDialog
 {
     private const int MbIconError = 0x10;
@@ -18,7 +19,27 @@ internal static class FatalErrorDialog
     {
         try
         {
-            if (!OperatingSystem.IsWindows()) return;
+            if (!OperatingSystem.IsWindows())
+            {
+                Console.Error.WriteLine($"{title}\n{text}");
+                foreach (var (tool, args) in new[]
+                {
+                    ("zenity", new[] { "--error", "--title", title, "--text", text, "--no-markup" }),
+                    ("kdialog", new[] { "--title", title, "--error", text }),
+                })
+                {
+                    try
+                    {
+                        var psi = new System.Diagnostics.ProcessStartInfo(tool) { UseShellExecute = false };
+                        foreach (var a in args) psi.ArgumentList.Add(a);
+                        using var p = System.Diagnostics.Process.Start(psi);
+                        p?.WaitForExit();
+                        return;
+                    }
+                    catch { /* not installed; try the next one */ }
+                }
+                return;
+            }
             _ = MessageBoxW(IntPtr.Zero, text, title,
                 (uint)(MbIconError | MbTopMost | MbSetForeground));
         }

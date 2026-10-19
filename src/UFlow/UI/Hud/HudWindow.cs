@@ -185,7 +185,9 @@ public sealed class HudWindow : Window
         var target = Screens.Primary ?? (screens.Count > 0 ? screens[0] : null);
         if (target is null) return;
 
-        var fg = NativeMethods.GetForegroundWindow();
+        // Linux: primary screen. X11 has no cheap "monitor of the focused
+        // window" query worth a second display connection for a HUD.
+        var fg = OperatingSystem.IsWindows() ? NativeMethods.GetForegroundWindow() : IntPtr.Zero;
         if (fg != IntPtr.Zero && NativeMethods.GetWindowRect(fg, out var r))
         {
             var cx = r.Left + (r.Right - r.Left) / 2;
@@ -222,6 +224,7 @@ public sealed class HudWindow : Window
     /// </summary>
     private void ApplyNonActivatingStyles()
     {
+        if (!OperatingSystem.IsWindows()) return; // ShowActivated/Topmost cover X11
         try
         {
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;

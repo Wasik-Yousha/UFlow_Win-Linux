@@ -44,11 +44,12 @@ public sealed class AppServices : IDisposable
         _history = new HistoryStore(_paths.HistoryFile);
         _settings = Settings.Load(_paths.SettingsFile);
         ApplyAppearance();
-        _session = new SessionController(_engine, _dictionary, _history);
+        _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
+        // Linux pastes through the toolkit clipboard; any live TopLevel owns it.
+        _session = new SessionController(_engine, _dictionary, _history, clipboard: () => _hud.Clipboard);
         _machine = new TriggerStateMachine(mode: _settings.HotkeyMode);
         _hook = new KeyboardHook(_machine);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
-        _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
 
         Instance = instance;
     }
@@ -63,9 +64,20 @@ public sealed class AppServices : IDisposable
         try { _tray.Attach(); Log.Info("app", "tray attached"); }
         catch (Exception ex) { Log.Error("app", $"tray attach failed (continuing): {ex.GetType().Name}: {ex.Message}"); }
 
+        // Contract: runs at login silently. Dev escape hatch via env var.
+        LoginItem.EnsureEnabledForThisInstall();
+
         if (!Instance.IsPrimary)
             _tray.ShowAlreadyRunningNotice();
-        Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
+        Instance.WatchRequests(command =>
+        {
+            if (command == SingleInstance.ToggleCommand)
+                _session.ToggleNow(DictationSource.Hotkey);
+            else if (OperatingSystem.IsWindows())
+                _tray.ShowAlreadyRunningNotice();
+            else
+                ShowWindow(); // the tray may not exist (stock GNOME), the window always does
+        });
 
         _session.AttachToHook(_hook);
         _hook.StartFailed += reason => Dispatcher.UIThread.Post(() =>
@@ -75,8 +87,18 @@ public sealed class AppServices : IDisposable
 
         // Manual launch? Confirm life to the user (autostart stays silent).
         var isAutostart = App.StartupArgs.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
-        if (!isAutostart)
+        if (isAutostart) { }
+        else if (OperatingSystem.IsLinux() && UFlow.Core.Injection.ClipboardPaster.IsWayland)
+            _tray.ShowNotice(
+                "Wayland session: Right-Ctrl + Y only works while an X11 app is focused.\n" +
+                $"For a global shortcut, bind \"{Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath} --toggle\" " +
+                "in your desktop's keyboard settings.");
+        else
             _tray.ShowWelcome();
+        // Stock GNOME has no tray, so a manual Linux launch shows the window
+        // rather than appearing to do nothing.
+        if (OperatingSystem.IsLinux() && !isAutostart)
+            ShowWindow();
 
         // HUD follows session phases; mic levels marshal to the UI thread.
         try

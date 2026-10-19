@@ -120,3 +120,35 @@ tests/UFlow.Tests/ cross-platform unit tests for the core
 tools/             API-surface inspection helpers used during development
 scripts/env.sh     workspace-local .NET toolchain bootstrap (build machine)
 ```
+
+---
+
+## Linux (first real-desktop validation)
+
+Built and cross-compiled, never yet run on a real Linux desktop — this list
+is that first session. Run `./UFlow-linux-x64 --self-check` first and keep
+its output; `~/.local/share/UFlow/logs/uflow.log` is the artifact to send.
+
+### X11 session (Ubuntu on Xorg, Plasma X11, Xfce, Cinnamon, MATE)
+
+- [ ] `--self-check`: `PASS Right-Ctrl+Y can be grabbed`, both speech libs load.
+- [ ] First launch opens the window; app-menu entry and
+      `~/.config/autostart/uflow.desktop` exist and point at the binary.
+- [ ] Dictate into gedit / Kate / Firefox / Chrome / VS Code → lands at cursor.
+- [ ] Dictate into GNOME Terminal / Konsole / kitty / Alacritty → lands
+      (Ctrl+Shift+V path).
+- [ ] Clipboard before == clipboard after (restore works).
+- [ ] **Left-Ctrl+Y still does Redo** in an editor (replayed, not eaten).
+- [ ] Plain `y` typing unaffected; holding Right-Ctrl+Y does not type `yyyy`.
+- [ ] Toggle with CapsLock on and with NumLock on.
+- [ ] Hold mode (`"HotkeyMode": "Hold"`): records only while held.
+- [ ] Mic level moves the VU / HUD waveform on PipeWire *and* PulseAudio.
+- [ ] Second launch → window comes forward; `--toggle` starts/stops dictation.
+- [ ] Quit from the window/tray, relaunch → starts cleanly (no stale-socket error).
+
+### Wayland session (stock GNOME / KDE)
+
+- [ ] Launch shows the Wayland notice with the exact `--toggle` command.
+- [ ] Custom desktop shortcut bound to `… --toggle` starts/stops dictation.
+- [ ] With `ydotool` (daemon running): text pastes into native Wayland apps.
+- [ ] Without it: transcript is on the clipboard, Ctrl+V pastes it.

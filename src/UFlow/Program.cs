@@ -44,25 +44,26 @@ internal static class Program
                 // Captured as well as printed: the log is the artifact users
                 // are asked to send, so the report has to survive in it.
                 var report = new StringWriter();
-                var winOk = WindowsDiagnostics.Run(report);
-                report.WriteLine(winOk ? "Windows diagnostics: OK" : "Windows diagnostics: problems found");
+                var platformOk = OperatingSystem.IsWindows()
+                    ? Diagnostics.Windows(report)
+                    : Diagnostics.Linux(report);
+                var platform = OperatingSystem.IsWindows() ? "Windows" : "Linux";
+                report.WriteLine(platformOk ? $"{platform} diagnostics: OK" : $"{platform} diagnostics: problems found");
                 Console.WriteLine(report.ToString());
                 Log.Info("selfcheck", "\n" + report);
-                return coreOk && winOk ? 0 : 1;
+                return coreOk && platformOk ? 0 : 1;
             }
 
-            var instance = SingleInstance.AcquireOrSignal();
+            // `--toggle` starts/stops dictation in the running agent: the
+            // shortcut to bind where a global key grab is impossible (Wayland).
+            var instance = SingleInstance.AcquireOrSignal(
+                args.Contains("--toggle") ? SingleInstance.ToggleCommand : SingleInstance.ShowCommand);
             if (!instance.IsPrimary)
                 return 0; // second launch already signaled the primary
 
             App.Instance = instance;
             App.StartupArgs = args;
             Log.Info("app", "single-instance acquired");
-
-            // Contract: runs at login silently. Dev escape hatch via env var.
-            if (OperatingSystem.IsWindows())
-                LoginItem.EnsureEnabledForThisInstall();
-            Log.Info("app", "login item ensured");
 
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
@@ -107,7 +108,7 @@ internal static class Program
 
         FatalErrorDialog.Show(headline,
             $"{ex?.GetType().Name ?? "Error"}: {ex?.Message}\n\n" +
-            $"Windows: {Environment.OSVersion.VersionString}\n\n" +
+            $"{(OperatingSystem.IsWindows() ? "Windows" : "OS")}: {Environment.OSVersion.VersionString}\n\n" +
             $"{frames}\n\n" +
             $"Please send this screenshot and the file:\n{LogPath}");
     }
@@ -122,6 +123,11 @@ internal static class Program
             .With(new Win32PlatformOptions
             {
                 RenderingMode = new[] { Win32RenderingMode.Software },
+            })
+            // Same reasoning on Linux: no GLX/EGL driver roulette.
+            .With(new X11PlatformOptions
+            {
+                RenderingMode = new[] { X11RenderingMode.Software },
             })
             .LogToTrace();
 }

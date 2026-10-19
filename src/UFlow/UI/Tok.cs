@@ -155,14 +155,16 @@ public static class Tok
     /// Windows font stacks. Bahnschrift ships with Windows 10 1709 and later
     /// and is the only condensed grotesque that is reliably present, which is
     /// what makes the deck labels read as silkscreen rather than UI chrome.
-    /// Segoe UI is the fallback everywhere.
+    /// Segoe UI is the fallback everywhere. The tails are the closest faces
+    /// the common Linux desktops ship (Ubuntu, GNOME, KDE/Fedora, DejaVu).
     /// </summary>
     public static class F
     {
         public static readonly FontFamily Hardware =
-            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI");
+            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI, " +
+                "Ubuntu Condensed, Noto Sans Condensed, DejaVu Sans Condensed, Cantarell, Noto Sans, DejaVu Sans");
         public static readonly FontFamily Ui =
-            new("Segoe UI Variable Text, Segoe UI");
+            new("Segoe UI Variable Text, Segoe UI, Ubuntu, Cantarell, Noto Sans, DejaVu Sans");
     }
 
     public static class T
