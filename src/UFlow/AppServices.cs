@@ -45,6 +45,7 @@ public sealed class AppServices : IDisposable
         _history = new HistoryStore(_paths.HistoryFile);
         _settings = Settings.Load(_paths.SettingsFile);
         Sounds.Enabled = _settings.Sounds;
+        SoundKit.Install();
         ApplyAppearance();
         _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
         var injector = PlatformServices.CreateInjector(
