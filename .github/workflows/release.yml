@@ -1,5 +1,6 @@
-# Tag a version -> UFlow.exe is built on a real Windows runner and attached
-# to the GitHub Release. No manual upload step, no local Windows box needed.
+# Tag a version -> UFlow.exe is built on a real Windows runner and
+# UFlow-linux-x64.tar.gz on a real Linux runner, and both are attached to the
+# GitHub Release with one SHA256SUMS. No manual upload, no local boxes needed.
 #   git tag v0.3.3 && git push origin v0.3.3
 name: release
 
@@ -45,16 +46,58 @@ jobs:
             throw "Win32 entry point check did not pass"
           }
 
-      - name: Checksum
-        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/UFlow.exe
+
+  linux:
+    runs-on: ubuntu-22.04   # older glibc than the desktops it targets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - run: dotnet test tests/UFlow.Tests/UFlow.Tests.csproj -c Release
+
+      - run: scripts/package-linux.sh dist
+
+      # A runner has no keyboard access, mic or model, so the overall exit
+      # code is no gate; the native speech runtime must load, though.
+      - name: Verify the speech runtime loads
         run: |
-          (Get-FileHash out/UFlow.exe -Algorithm SHA256).Hash.ToLower() + "  UFlow.exe" |
-            Out-File -Encoding ascii out/SHA256SUMS
+          out="$(UFLOW_NO_AUTOSTART=1 dist/UFlow/UFlow --self-check 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q 'PASS  libsherpa-onnx-c-api.so loads'
+          echo "$out" | grep -q 'All self-checks passed'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/UFlow-linux-x64.tar.gz
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      # UFlow.exe stays the first line: the README's PowerShell check reads it.
+      - name: Checksum
+        run: |
+          cd assets
+          sha256sum UFlow.exe UFlow-linux-x64.tar.gz > SHA256SUMS
+          cat SHA256SUMS
 
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            out/UFlow.exe
-            out/SHA256SUMS
+            assets/UFlow.exe
+            assets/UFlow-linux-x64.tar.gz
+            assets/SHA256SUMS
           generate_release_notes: true

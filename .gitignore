@@ -8,3 +8,4 @@ handoff/
 *.user
 .DS_Store
 windows-starter-kit/
+dist/
