@@ -218,6 +218,7 @@ public sealed class SessionController : IDisposable
             _phase = DictationPhase.Recording;
             RecordingStartedAt = _armedAt;
             Log.Info("session", "recording (armed)");
+            Sounds.Play(Sfx.RecordDown);
             RaisePhase(DictationPhase.Recording);
             return;
         }
@@ -230,6 +231,7 @@ public sealed class SessionController : IDisposable
             _phase = DictationPhase.Recording;
             RecordingStartedAt = DateTimeOffset.UtcNow;
             Log.Info("session", "recording");
+            Sounds.Play(Sfx.RecordDown);
             RaisePhase(DictationPhase.Recording);
         }
         catch (MicUnavailableException m)
@@ -243,6 +245,7 @@ public sealed class SessionController : IDisposable
     {
         _phase = DictationPhase.Transcribing;
         Log.Info("session", "stop requested");
+        Sounds.Play(Sfx.StopDown);
         RaisePhase(DictationPhase.Transcribing);
 
         _inFlight = Task.Run(async () =>
@@ -367,6 +370,7 @@ public sealed class SessionController : IDisposable
 
     private void SetError(string? message)
     {
+        if (message is not null) Sounds.Play(Sfx.Error);
         _lastError = message;
         if (message is not null)
             StatusChanged?.Invoke(Snapshot());

@@ -54,6 +54,20 @@ internal static class Program
                 return coreOk && winOk ? 0 : 1;
             }
 
+            var ti = Array.IndexOf(args, "--transcribe");
+            if (ti >= 0)
+            {
+                AttachParentConsole();
+                return DevCommands.TranscribeAsync(args.Skip(ti + 1)).GetAwaiter().GetResult();
+            }
+            var ri = Array.IndexOf(args, "--record-test");
+            if (ri >= 0)
+            {
+                AttachParentConsole();
+                var secs = ri + 1 < args.Length && double.TryParse(args[ri + 1], out var v) ? v : 5;
+                return DevCommands.RecordTestAsync(secs).GetAwaiter().GetResult();
+            }
+
             var instance = SingleInstance.AcquireOrSignal();
             if (!instance.IsPrimary)
                 return 0; // second launch already signaled the primary

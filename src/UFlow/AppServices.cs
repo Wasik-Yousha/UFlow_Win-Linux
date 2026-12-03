@@ -1,6 +1,7 @@
 using System.Threading;
 using Avalonia.Threading;
 using UFlow.Core;
+using UFlow.Core.Audio;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
@@ -43,6 +44,7 @@ public sealed class AppServices : IDisposable
         _dictionary = new DictionaryService(_paths.DictionaryFile);
         _history = new HistoryStore(_paths.HistoryFile);
         _settings = Settings.Load(_paths.SettingsFile);
+        Sounds.Enabled = _settings.Sounds;
         ApplyAppearance();
         _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
         var injector = PlatformServices.CreateInjector(
@@ -70,6 +72,7 @@ public sealed class AppServices : IDisposable
         _settings.Save(_paths.SettingsFile);
         if (!Equals(old.EffectiveHotkey, _settings.EffectiveHotkey) || old.HotkeyMode != _settings.HotkeyMode)
             _hotkey.SetTrigger(_settings.EffectiveHotkey, _settings.HotkeyMode);
+        Sounds.Enabled = _settings.Sounds;
         if (old.OpenAtLogin != _settings.OpenAtLogin)
             LoginItem.Set(_settings.OpenAtLogin);
         if (old.Appearance != _settings.Appearance)
