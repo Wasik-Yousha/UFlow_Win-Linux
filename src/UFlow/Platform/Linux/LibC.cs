@@ -51,3 +51,18 @@ internal static unsafe class LibC
     public static bool TestBit(ReadOnlySpan<byte> bits, int bit) =>
         bit / 8 < bits.Length && (bits[bit / 8] & (1 << (bit % 8))) != 0;
 }
+
+internal static class SetupHint
+{
+    /// <summary>The command that fixes keyboard/uinput access, pointing at the
+    /// copy installed next to the app when there is one.</summary>
+    public static string Command
+    {
+        get
+        {
+            var dir = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
+            var installed = Path.Combine(dir, "linux-setup.sh");
+            return File.Exists(installed) ? $"bash \"{installed}\"" : "bash scripts/linux-setup.sh";
+        }
+    }
+}

@@ -146,7 +146,7 @@ public sealed unsafe class EvdevKeyboard : IKeyboardSource
         {
             _reportedPermission = true;
             Log.Error("evdev", "no permission to read keyboards");
-            StartFailed?.Invoke("UFlow can't see the keyboard yet. Run scripts/linux-setup.sh once, then log out and back in.");
+            StartFailed?.Invoke($"UFlow can't see the keyboard yet. In a terminal, run once:  {SetupHint.Command}  then log out and back in.");
         }
         else if (open_ == 0 && denied == 0 && !_reportedNone)
         {

@@ -30,7 +30,7 @@ public sealed unsafe class UinputKeyboard : IDisposable
         {
             var err = Marshal.GetLastPInvokeError();
             FailureReason = err == EACCES
-                ? "no permission for /dev/uinput (run scripts/linux-setup.sh, then log out and in)"
+                ? $"no permission to press keys; run {SetupHint.Command}, then log out and in"
                 : $"/dev/uinput unavailable (errno {err})";
             Log.Error("uinput", FailureReason);
             return false;
