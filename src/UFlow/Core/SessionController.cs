@@ -3,6 +3,7 @@ using UFlow.Core.Audio;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
+using UFlow.Core.Text;
 
 namespace UFlow.Core;
 
@@ -90,6 +91,9 @@ public sealed class SessionController : IDisposable
         _audio.LevelChanged += level => MicLevel?.Invoke(level);
         StartToggleLoop(_toggles.Reader); // window's own RECORD/STOP keys
     }
+
+    /// <summary>The clean-up switches from Settings, read at each dictation.</summary>
+    public Func<TextContext>? TextOptions { get; set; }
 
     public void AttachToHotkey(HotkeyService hotkey)
     {
@@ -282,17 +286,27 @@ public sealed class SessionController : IDisposable
                     return;
                 }
 
-                // The dictionary's guaranteed half: biasing the engine is only a
-                // hint, this pass is what actually makes the text right.
-                var (dictated, corrections) = _dictionary.Correct(text);
+                // The Mac's text pipeline: fillers and spoken padding out,
+                // punctuation tidied, the dictionary (terms, fixes, voice
+                // shortcuts) applied, control characters stripped, then
+                // formatted for the app the words land in.
+                var app = _sessionSource == DictationSource.Window
+                    ? AppKind.Other
+                    : AppClassifier.Classify(_paster?.DescribeTarget(_foregroundAtStart));
+                var options = TextOptions?.Invoke() ?? new TextContext();
+                var processed = TextPipeline.Process(text, _dictionary, options with { App = app });
+                var corrections = processed.Corrections;
                 if (corrections.Count > 0)
                     Log.Info("session", $"dictionary applied {corrections.Count} correction(s)");
-
-                // A stray control/escape character — from the engine or from a
-                // dictionary replacement — could do something clever wherever
-                // it lands (terminal emulators especially), so it never
-                // reaches history or the paste target.
-                var corrected = TranscriptSanitizer.StripControlCharacters(dictated);
+                if (app != AppKind.Other) Log.Info("session", $"formatted for {app}");
+                var corrected = processed.Text;
+                var toType = processed.TextToType;
+                if (processed.IsEmpty)
+                {
+                    Log.Info("session", "nothing left after clean-up; touching nothing");
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
 
                 Record(corrected, corrections, seconds);
 
@@ -314,8 +328,8 @@ public sealed class SessionController : IDisposable
                 // app would see Ctrl+Shift+Insert or Alt+V instead.
                 if (_hotkey is not null)
                     await _hotkey.WaitForChordReleaseAsync(TimeSpan.FromSeconds(1));
-                _lastPasted = corrected;
-                var result = _paster.Paste(corrected, _foregroundAtStart);
+                _lastPasted = toType;
+                var result = _paster.Paste(toType, _foregroundAtStart);
                 if (result == PasteResult.Failed && _paster.Unavailable is { } why)
                     SetError($"Couldn't type the text ({why}). It's on the clipboard: paste it with Ctrl+V.");
                 Log.Info("session", $"paste result={result}");

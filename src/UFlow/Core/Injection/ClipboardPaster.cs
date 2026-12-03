@@ -29,6 +29,17 @@ public sealed class ClipboardPaster : ITextInjector
 
     public nint CaptureTarget() => NativeMethods.GetForegroundWindow();
 
+    public string? DescribeTarget(nint target)
+    {
+        try
+        {
+            if (target == 0 || NativeMethods.GetWindowThreadProcessId(target, out var pid) == 0) return null;
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch { return null; }
+    }
+
     private static readonly TimeSpan SettleBeforePaste = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan SettleAfterPaste = TimeSpan.FromMilliseconds(180);
 

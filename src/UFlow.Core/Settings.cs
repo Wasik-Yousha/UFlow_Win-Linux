@@ -36,6 +36,14 @@ public sealed record Settings
     /// most terminals.</summary>
     public PasteKeys PasteKeys { get; init; } = PasteKeys.ShiftInsert;
 
+    /// <summary>Clean-up: drop fillers and spoken padding ("so basically, I
+    /// wanted to say that…"). On by default, like the Mac.</summary>
+    public bool DropPadding { get; init; } = true;
+
+    /// <summary>Clean-up: format for the app I'm in (no closing period in chat,
+    /// no line breaks in terminals). On by default, like the Mac.</summary>
+    public bool FormatForApp { get; init; } = true;
+
     /// <summary>Start UFlow when you log in (on by default, like the Mac).</summary>
     public bool OpenAtLogin { get; init; } = true;
 

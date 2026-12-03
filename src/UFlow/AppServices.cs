@@ -52,6 +52,11 @@ public sealed class AppServices : IDisposable
             pasteKeys: () => _settings.PasteKeys);
         _session = new SessionController(_engine, _dictionary, _history,
             PlatformServices.CreateAudioCapture(), injector);
+        _session.TextOptions = () => new UFlow.Core.Text.TextContext
+        {
+            DropPadding = _settings.DropPadding,
+            FormatForApp = _settings.FormatForApp,
+        };
         _hotkey = new HotkeyService(PlatformServices.CreateKeyboardSource(),
             _settings.EffectiveHotkey, _settings.HotkeyMode);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);

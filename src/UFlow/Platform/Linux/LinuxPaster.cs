@@ -40,6 +40,10 @@ public sealed class LinuxPaster : ITextInjector
 
     public nint CaptureTarget() => 0;
 
+    /// <summary>Wayland doesn't tell other apps which window is in front, so
+    /// the app is unknown there and the neutral formatting applies.</summary>
+    public string? DescribeTarget(nint target) => null;
+
     public PasteResult Paste(string text, nint targetAtStart)
     {
         if (!_keyboard.IsReady && !_keyboard.TryCreate())
