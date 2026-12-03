@@ -9,6 +9,13 @@ public enum DictionaryKind
     Term,
     /// <summary>A heard-phrase → written-phrase correction pair.</summary>
     Fix,
+    /// <summary>
+    /// A voice shortcut: say a phrase, get saved text (an email address, a
+    /// signature, an address over several lines). Applied by the same
+    /// correction pass as a Fix, but never fed to the engine as bias — the
+    /// expansion isn't something anyone says. Written <c>@said => typed</c>.
+    /// </summary>
+    Shortcut,
 }
 
 /// <summary>One dictionary line. A Term's replacement is its own canonical form.</summary>
@@ -159,9 +166,15 @@ public static class CorrectionEngine
 ///
 /// <code>
 /// Anthropic                      # a term
-/// cloud code => Claude Code      # a correction pair ("->" also accepted)
+/// cloud code => Claude Code      # a correction pair ("->" and "→" also accepted)
 /// !clawed code => Claude Code    # leading ! keeps the entry but disables it
+/// @my email => me@example.com    # a voice shortcut; \n in the text is a new line
 /// </code>
+///
+/// Same format as the Mac app's dictionary.txt. One difference, kept for files
+/// written by earlier Windows builds: a trailing " #comment" is stripped from
+/// term and correction lines. Shortcut lines are taken whole, as on the Mac,
+/// because their text may legitimately contain " #" ("@team => see #general").
 /// </summary>
 public static class DictionaryStore
 {
@@ -171,7 +184,11 @@ public static class DictionaryStore
         "# UFlow dictionary. One entry per line.\n" +
         "#   Anthropic                  a term the engine should lean toward\n" +
         "#   cloud code => Claude Code  a correction applied after transcription\n" +
-        "#   !clawed code => Claude Code  a leading ! keeps an entry but turns it off\n";
+        "#   !clawed code => Claude Code  a leading ! keeps an entry but turns it off\n" +
+        "#   @my email => me@example.com  a voice shortcut: say it, get the text\n" +
+        "#     (\\n in a shortcut starts a new line: @my address => 12 Road\\nDhaka)\n";
+
+    private static readonly string[] Arrows = ["=>", "->", "\u2192"];
 
     public static IReadOnlyList<DictionaryEntry> Parse(string text)
     {
@@ -183,20 +200,39 @@ public static class DictionaryStore
 
             var enabled = true;
             if (line[0] == '!') { enabled = false; line = line[1..].TrimStart(); }
-            // Strip a trailing comment, but only one introduced by whitespace,
-            // so a phrase may legitimately contain '#'.
-            var hash = line.IndexOf(" #", StringComparison.Ordinal);
-            if (hash >= 0) line = line[..hash].TrimEnd();
             if (line.Length == 0) continue;
+            // Strip a trailing comment, but only one introduced by whitespace,
+            // so a phrase may legitimately contain '#'. Not on a shortcut line,
+            // whose typed text is taken whole (as the Mac does).
+            if (line[0] != '@')
+            {
+                var hash = line.IndexOf(" #", StringComparison.Ordinal);
+                if (hash >= 0) line = line[..hash].TrimEnd();
+                if (line.Length == 0) continue;
+            }
 
-            var arrow = line.IndexOf("=>", StringComparison.Ordinal);
-            // "->" is accepted as well as "=>", because people type it.
-            if (arrow < 0) arrow = line.IndexOf("->", StringComparison.Ordinal);
+            // "=>" is the documented separator; "->" and "→" are accepted
+            // because people type them. The first one present wins.
+            var arrow = -1;
+            var arrowLength = 0;
+            foreach (var candidate in Arrows)
+            {
+                arrow = line.IndexOf(candidate, StringComparison.Ordinal);
+                if (arrow >= 0) { arrowLength = candidate.Length; break; }
+            }
             if (arrow >= 0)
             {
                 var match = line[..arrow].Trim();
-                var replacement = line[(arrow + 2)..].Trim();
+                var replacement = line[(arrow + arrowLength)..].Trim();
                 if (match.Length == 0 || replacement.Length == 0) continue;
+                if (match[0] == '@')
+                {
+                    var said = match[1..].Trim();
+                    if (said.Length == 0) continue;
+                    entries.Add(new DictionaryEntry(DictionaryKind.Shortcut, said,
+                        replacement.Replace("\\n", "\n", StringComparison.Ordinal), enabled));
+                    continue;
+                }
                 entries.Add(new DictionaryEntry(DictionaryKind.Fix, match, replacement, enabled));
             }
             else
@@ -212,13 +248,43 @@ public static class DictionaryStore
         var sb = new StringBuilder(Header);
         foreach (var e in entries)
         {
-            sb.Append(e.IsEnabled ? "" : "!")
-              .Append(e.Match);
-            if (e.Kind == DictionaryKind.Fix)
-                sb.Append(" => ").Append(e.Written);
+            sb.Append(e.IsEnabled ? "" : "!");
+            switch (e.Kind)
+            {
+                case DictionaryKind.Fix:
+                    sb.Append(e.Match).Append(" => ").Append(e.Written);
+                    break;
+                case DictionaryKind.Shortcut:
+                    sb.Append('@').Append(e.Match).Append(" => ")
+                      .Append(e.Written.Replace("\n", "\\n", StringComparison.Ordinal));
+                    break;
+                default:
+                    sb.Append(e.Match);
+                    break;
+            }
             sb.Append('\n');
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The short list to bias the speech engine toward: enabled terms and fixes
+    /// (their written form), de-duplicated case-insensitively, capped. Never a
+    /// shortcut — its expansion isn't something anyone says. Mac default cap: 40.
+    /// </summary>
+    public static IReadOnlyList<string> BiasTerms(IEnumerable<DictionaryEntry> entries, int limit = 40)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var terms = new List<string>();
+        foreach (var e in entries)
+        {
+            if (!e.IsEnabled || e.Kind == DictionaryKind.Shortcut) continue;
+            var term = e.Written.Trim();
+            if (term.Length == 0 || !seen.Add(term)) continue;
+            terms.Add(term);
+            if (terms.Count == limit) break;
+        }
+        return terms;
     }
 
     /// <summary>Reads the file, or an empty list when it does not exist yet.</summary>
