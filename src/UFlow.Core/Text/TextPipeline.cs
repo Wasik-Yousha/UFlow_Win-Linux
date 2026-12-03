@@ -96,15 +96,43 @@ public static class TextPipeline
     public static TextPipelineResult Process(string raw, DictionaryService dictionary, TextContext context) =>
         Process(raw, dictionary.Correct, context);
 
-    private static TextPipelineResult Process(
-        string raw,
-        Func<string, (string Text, IReadOnlyList<AppliedCorrection> Corrections)> correct,
-        TextContext context)
+    /// <summary>
+    /// The full Mac order including the on-device clean-up model: fillers and
+    /// padding, then <paramref name="cleanup"/> (the LLM edit, already checked
+    /// by CleanupGuard; it returns its input unchanged when it has nothing to
+    /// do or runs out of time), then the rest exactly as <see cref="Process(string, DictionaryService, TextContext)"/>.
+    /// </summary>
+    public static async Task<TextPipelineResult> ProcessAsync(string raw, DictionaryService dictionary, TextContext context,
+        Func<string, CancellationToken, Task<string>>? cleanup, CancellationToken ct)
     {
-        // SpeechEngine.finish
+        var text = Pre(raw, context);
+        if (cleanup is not null && text.Length > 0)
+        {
+            try { text = await cleanup(text, ct); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* budget: keep text */ }
+        }
+        return Post(text, dictionary.Correct, context);
+    }
+
+    private static string Pre(string? raw, TextContext context)
+    {
         var text = raw ?? "";
         if (context.DropPadding && text.Length > 0)
             text = PaddingFilter.Apply(FillerFilter.Apply(text));
+        return text;
+    }
+
+    private static TextPipelineResult Process(
+        string raw,
+        Func<string, (string Text, IReadOnlyList<AppliedCorrection> Corrections)> correct,
+        TextContext context) => Post(Pre(raw, context), correct, context);
+
+    private static TextPipelineResult Post(
+        string text,
+        Func<string, (string Text, IReadOnlyList<AppliedCorrection> Corrections)> correct,
+        TextContext context)
+    {
+        // SpeechEngine.finish (after the clean-up model)
         text = PunctuationTidy.Apply(text);
 
         // AppState, after the engine hands the transcript over.
