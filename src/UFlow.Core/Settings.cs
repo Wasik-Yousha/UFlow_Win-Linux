@@ -44,6 +44,10 @@ public sealed record Settings
     /// no line breaks in terminals). On by default, like the Mac.</summary>
     public bool FormatForApp { get; init; } = true;
 
+    /// <summary>Ask GitHub every few hours whether a newer version exists
+    /// (only the version number is fetched). On by default, like the Mac.</summary>
+    public bool CheckForUpdates { get; init; } = true;
+
     /// <summary>Start UFlow when you log in (on by default, like the Mac).</summary>
     public bool OpenAtLogin { get; init; } = true;
 

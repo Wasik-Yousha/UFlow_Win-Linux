@@ -27,6 +27,7 @@ public sealed class AppServices : IDisposable
     private Settings _settings;
     private readonly SessionController _session;
     private readonly HotkeyService _hotkey;
+    private readonly Updater _updater = new();
     private readonly TrayService _tray;
     private readonly HudWindow _hud;
     private MainWindow? _window; // built lazily: the agent must run windowless
@@ -69,6 +70,11 @@ public sealed class AppServices : IDisposable
     public Settings Settings => _settings;
     public HotkeyService Hotkey => _hotkey;
 
+    public Updater Updater => _updater;
+
+    /// <summary>One-click update; quits once the new copy has been started.</summary>
+    public void InstallUpdate() => _ = _updater.InstallAsync(Quit);
+
     /// <summary>Saves a settings change and applies what it affects right away.</summary>
     public void UpdateSettings(Func<Settings, Settings> change)
     {
@@ -78,6 +84,8 @@ public sealed class AppServices : IDisposable
         if (!Equals(old.EffectiveHotkey, _settings.EffectiveHotkey) || old.HotkeyMode != _settings.HotkeyMode)
             _hotkey.SetTrigger(_settings.EffectiveHotkey, _settings.HotkeyMode);
         Sounds.Enabled = _settings.Sounds;
+        if (old.CheckForUpdates != _settings.CheckForUpdates)
+            _updater.SetEnabled(_settings.CheckForUpdates);
         if (old.OpenAtLogin != _settings.OpenAtLogin)
             LoginItem.Set(_settings.OpenAtLogin);
         if (old.Appearance != _settings.Appearance)
@@ -135,6 +143,10 @@ public sealed class AppServices : IDisposable
             Log.Info("app", "hud wired");
         }
         catch (Exception ex) { Log.Error("app", $"hud wiring failed (continuing): {ex.GetType().Name}"); }
+
+        _updater.UpdateAvailable += v => _tray.ShowUpdate(v, InstallUpdate);
+        _updater.Status += msg => _tray.ShowMessage(msg);
+        _updater.SetEnabled(_settings.CheckForUpdates);
 
         _ = PreflightModelAsync();
     }
@@ -226,6 +238,7 @@ public sealed class AppServices : IDisposable
         {
             _lifetimeCts.Cancel();
             _hotkey.Dispose();
+            _updater.Dispose();
             _session.Dispose();
             _engine.Dispose();
             _tray.Dispose();

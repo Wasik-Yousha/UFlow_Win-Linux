@@ -23,6 +23,22 @@ public sealed class TrayService : IDisposable
     private TrayIcons? _icons;
     private StatusToast? _toast;
     private string? _lastShownError;
+    private NativeMenuItem? _updateItem;
+    private Action? _installUpdate;
+
+    /// <summary>A newer version is out: menu item + one notice, like the Mac.</summary>
+    public void ShowUpdate(string version, Action install) => Dispatcher.UIThread.Post(() =>
+    {
+        _installUpdate = install;
+        if (_updateItem is not null)
+        {
+            _updateItem.Header = $"Update to UFlow {version}";
+            _updateItem.IsVisible = true;
+        }
+        _toast?.ShowMessage($"UFlow {version} is available. Tray menu → Update to UFlow {version}. Your settings stay.");
+    });
+
+    public void ShowMessage(string message) => Dispatcher.UIThread.Post(() => _toast?.ShowMessage(message));
 
     public TrayService(SessionController session, Action quit, Action openWindow)
     {
@@ -40,9 +56,15 @@ public sealed class TrayService : IDisposable
         var open = new NativeMenuItem("Open UFlow");
         open.Click += (_, _) => _openWindow();
         menu.Items.Add(open);
+        var pasteLast = new NativeMenuItem("Paste Last Dictation (Ctrl+Alt+V)");
+        pasteLast.Click += (_, _) => _ = _session.RepasteLastAsync();
+        menu.Items.Add(pasteLast);
         var check = new NativeMenuItem("Check state");
         check.Click += (_, _) => ShowStatus();
         menu.Items.Add(check);
+        _updateItem = new NativeMenuItem("Update now") { IsVisible = false };
+        _updateItem.Click += (_, _) => _installUpdate?.Invoke();
+        menu.Items.Add(_updateItem);
         menu.Items.Add(new NativeMenuItemSeparator());
         var quitItem = new NativeMenuItem("Quit");
         quitItem.Click += (_, _) => _quit();

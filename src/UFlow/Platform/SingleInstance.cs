@@ -34,6 +34,40 @@ public sealed class SingleInstance : IDisposable
     public static SingleInstance AcquireOrSignal() =>
         OperatingSystem.IsWindows() ? AcquireWindows() : AcquireUnix();
 
+    /// <summary>After an update the previous copy is still quitting: wait for
+    /// it to let go instead of signalling it and exiting.</summary>
+    public static SingleInstance AcquireAfterUpdate(TimeSpan max)
+    {
+        var until = DateTime.UtcNow + max;
+        while (true)
+        {
+            var probe = OperatingSystem.IsWindows() ? TryWindows() : TryUnix();
+            if (probe is not null || DateTime.UtcNow > until) return probe ?? AcquireOrSignal();
+            Thread.Sleep(150);
+        }
+    }
+
+    private static SingleInstance? TryWindows()
+    {
+        var mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
+        if (!createdNew) { mutex.Dispose(); return null; }
+        var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName, out _);
+        return new SingleInstance(true) { _mutex = mutex, _showEvent = show };
+    }
+
+    private static SingleInstance? TryUnix()
+    {
+        var paths = AppPaths.CreateDefault();
+        paths.EnsureDirectories();
+        try
+        {
+            var fs = new FileStream(Path.Combine(paths.Root, "agent.lock"),
+                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            return new SingleInstance(true) { _lock = fs };
+        }
+        catch (IOException) { return null; }
+    }
+
     private static SingleInstance AcquireWindows()
     {
         var mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);

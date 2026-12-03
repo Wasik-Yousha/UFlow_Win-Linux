@@ -74,7 +74,17 @@ internal static class Program
                 return DevCommands.RecordTestAsync(secs).GetAwaiter().GetResult();
             }
 
-            var instance = SingleInstance.AcquireOrSignal();
+            if (args.Contains("--version"))
+            {
+                AttachParentConsole();
+                Console.WriteLine(Platform.Updater.CurrentVersion);
+                return 0;
+            }
+
+            var instance = args.Contains("--after-update")
+                ? SingleInstance.AcquireAfterUpdate(TimeSpan.FromSeconds(10))
+                : SingleInstance.AcquireOrSignal();
+            Platform.Updater.CleanUpAfterUpdate();
             if (!instance.IsPrimary)
                 return 0; // second launch already signaled the primary
 
