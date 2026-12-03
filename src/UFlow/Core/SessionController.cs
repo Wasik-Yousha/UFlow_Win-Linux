@@ -428,6 +428,42 @@ public sealed class SessionController : IDisposable
         Log.Info("session", $"re-paste result={result}");
     }
 
+    /// <summary>The Mac's limit for voice notes.</summary>
+    public static readonly TimeSpan MaxVoiceNote = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Transcribes a voice note or audio file through the same model and
+    /// text pipeline as dictation, in pieces cut at pauses so long notes stay
+    /// complete. The text goes to history (and the caller puts it on the
+    /// clipboard); nothing is typed anywhere.
+    /// </summary>
+    public async Task<TranscriptEntry?> TranscribeFileAsync(string path, IProgress<string>? progress, CancellationToken ct)
+    {
+        progress?.Report($"Reading {Path.GetFileName(path)}…");
+        var samples = await AudioFileDecoder.DecodeAsync(path, ct);
+        var seconds = samples.Length / 16000.0;
+        if (seconds > MaxVoiceNote.TotalSeconds)
+            throw new InvalidOperationException("That recording is longer than 15 minutes.");
+        await _engine.EnsureReadyAsync(ct);
+        var pieces = PauseCutter.Split(samples, TimeSpan.FromSeconds(25));
+        var texts = new List<string>();
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            progress?.Report(pieces.Count > 1 ? $"Transcribing… {100 * i / pieces.Count}%" : "Transcribing…");
+            var (start, end) = pieces[i];
+            var t = await _engine.DecodeAsync(samples[start..end], ct);
+            if (!string.IsNullOrWhiteSpace(t)) texts.Add(t);
+        }
+        var options = TextOptions?.Invoke() ?? new TextContext();
+        var processed = TextPipeline.Process(string.Join(" ", texts), _dictionary, options with { App = AppKind.Other });
+        if (processed.IsEmpty) return null;
+        var entry = new TranscriptEntry(DateTimeOffset.Now, processed.Text, processed.Corrections, DictationSource.File, seconds);
+        try { _history.Add(entry); TranscriptAdded?.Invoke(entry); }
+        catch (Exception ex) { Log.Warn("voicenote", $"history write failed: {ex.GetType().Name}"); }
+        Log.Info("voicenote", $"transcribed {seconds:F0} s in {pieces.Count} piece(s)");
+        return entry;
+    }
+
     /// <summary>History records the text, never the audio.</summary>
     private void Record(string text, IReadOnlyList<AppliedCorrection> corrections, double seconds)
     {

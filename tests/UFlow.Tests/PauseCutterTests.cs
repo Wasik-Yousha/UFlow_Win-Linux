@@ -59,3 +59,34 @@ public class PauseCutterTests
     public void SilenceAloneHasNoCut() =>
         Assert.Null(PauseCutter.FindCut(Silence(10), TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(3)));
 }
+
+public class PauseSplitTests
+{
+    [Fact]
+    public void LongAudioSplitsIntoBoundedPiecesCoveringEverything()
+    {
+        var rnd = new Random(1);
+        var parts = new List<float>();
+        for (var i = 0; i < 12; i++)
+        {
+            parts.AddRange(Enumerable.Range(0, 16000 * (5 + i % 4)).Select(n => 0.2f * MathF.Sin(n * 0.05f)));
+            parts.AddRange(new float[16000 / 2]);
+        }
+        var audio = parts.ToArray();
+        var pieces = PauseCutter.Split(audio, TimeSpan.FromSeconds(25));
+        Assert.True(pieces.Count >= 3);
+        Assert.Equal(0, pieces[0].Start);
+        Assert.Equal(audio.Length, pieces[^1].End);
+        for (var i = 1; i < pieces.Count; i++) Assert.Equal(pieces[i - 1].End, pieces[i].Start);
+        Assert.All(pieces, p => Assert.True(p.End - p.Start <= 25 * 16000));
+    }
+
+    [Fact]
+    public void ContinuousSpeechStillGetsCut()
+    {
+        var audio = Enumerable.Range(0, 16000 * 70).Select(n => 0.2f * MathF.Sin(n * 0.05f)).ToArray();
+        var pieces = PauseCutter.Split(audio, TimeSpan.FromSeconds(25));
+        Assert.Equal(audio.Length, pieces[^1].End);
+        Assert.All(pieces, p => Assert.True(p.End - p.Start <= 25 * 16000));
+    }
+}

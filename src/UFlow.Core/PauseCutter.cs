@@ -55,4 +55,40 @@ public static class PauseCutter
         // be mid-breath, and the tail is decoded at stop anyway.
         return best;
     }
+
+    /// <summary>
+    /// Splits a whole recording (a voice note) into pieces no longer than
+    /// <paramref name="maxPiece"/>, each cut at a pause where there is one and
+    /// at the quietest moment otherwise. Long notes stay complete: the Mac's
+    /// fix for "a long voice note loses its second half".
+    /// </summary>
+    public static List<(int Start, int End)> Split(float[] audio, TimeSpan maxPiece)
+    {
+        var pieces = new List<(int, int)>();
+        var max = (int)(maxPiece.TotalSeconds * Rate);
+        var start = 0;
+        while (audio.Length - start > max)
+        {
+            var window = audio.AsSpan(start, max);
+            var cut = FindCut(window, TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(maxPiece.TotalSeconds / 3))
+                      ?? QuietestPoint(window, max / 2);
+            pieces.Add((start, start + cut));
+            start += cut;
+        }
+        if (audio.Length - start > Rate / 10) pieces.Add((start, audio.Length));
+        return pieces;
+    }
+
+    private static int QuietestPoint(ReadOnlySpan<float> audio, int from)
+    {
+        var best = audio.Length - Frame;
+        var bestEnergy = double.MaxValue;
+        for (var f = from; f + Frame * 15 <= audio.Length; f += Frame)
+        {
+            double e = 0;
+            foreach (var x in audio.Slice(f, Frame * 15)) e += x * x; // 300 ms
+            if (e < bestEnergy) { bestEnergy = e; best = f + Frame * 7; }
+        }
+        return best;
+    }
 }

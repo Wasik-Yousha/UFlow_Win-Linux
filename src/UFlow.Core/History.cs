@@ -11,6 +11,8 @@ public enum DictationSource
     /// <summary>The UFlow window itself: pasting into ourselves is useless, so
     /// the text only lands in history.</summary>
     Window,
+    /// <summary>A voice note or other audio file: history and the clipboard.</summary>
+    File,
 }
 
 /// <summary>One finished dictation, as the history shows it.</summary>

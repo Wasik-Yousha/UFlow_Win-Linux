@@ -18,7 +18,7 @@ internal static class DevCommands
         var (engine, dict) = await ReadyAsync();
         foreach (var f in files)
         {
-            var samples = Wav.Read16kMono(f);
+            var samples = await UFlow.Core.Audio.AudioFileDecoder.DecodeAsync(f, CancellationToken.None);
             await Decode(engine, dict, samples, Path.GetFileName(f));
         }
         return 0;
@@ -48,7 +48,7 @@ internal static class DevCommands
     public static async Task<int> SimulateAsync(string file)
     {
         var (engine, dict) = await ReadyAsync();
-        var samples = Wav.Read16kMono(file);
+        var samples = UFlow.Core.Audio.Wav16k.Read(file);
         var root = Directory.CreateTempSubdirectory("uflow-sim").FullName;
         var history = new HistoryStore(Path.Combine(root, "history.json"));
         var fake = new FakeCapture(samples);
@@ -130,50 +130,3 @@ internal static class DevCommands
     }
 }
 
-/// <summary>Minimal PCM16 WAV reader, downmixed and linearly resampled to 16 kHz.</summary>
-internal static class Wav
-{
-    public static float[] Read16kMono(string path)
-    {
-        using var r = new BinaryReader(File.OpenRead(path));
-        if (new string(r.ReadChars(4)) != "RIFF") throw new InvalidDataException("not a WAV file");
-        r.ReadInt32();
-        if (new string(r.ReadChars(4)) != "WAVE") throw new InvalidDataException("not a WAV file");
-        int channels = 1, rate = 16000, bits = 16;
-        while (r.BaseStream.Position < r.BaseStream.Length)
-        {
-            var id = new string(r.ReadChars(4));
-            var size = r.ReadInt32();
-            if (id == "fmt ")
-            {
-                var fmt = r.ReadInt16(); channels = r.ReadInt16(); rate = r.ReadInt32();
-                r.ReadInt32(); r.ReadInt16(); bits = r.ReadInt16();
-                if (fmt != 1 || bits != 16) throw new InvalidDataException("only 16-bit PCM WAV");
-                r.BaseStream.Seek(size - 16, SeekOrigin.Current);
-            }
-            else if (id == "data")
-            {
-                var frames = size / (2 * channels);
-                var mono = new float[frames];
-                for (var i = 0; i < frames; i++)
-                {
-                    float sum = 0;
-                    for (var c = 0; c < channels; c++) sum += r.ReadInt16() / 32768f;
-                    mono[i] = sum / channels;
-                }
-                if (rate == 16000) return mono;
-                var outLen = (int)((long)frames * 16000 / rate);
-                var res = new float[outLen];
-                for (var i = 0; i < outLen; i++)
-                {
-                    var src = i * (double)rate / 16000;
-                    var j = (int)src; var f = (float)(src - j);
-                    res[i] = j + 1 < frames ? mono[j] * (1 - f) + mono[j + 1] * f : mono[Math.Min(j, frames - 1)];
-                }
-                return res;
-            }
-            else r.BaseStream.Seek(size, SeekOrigin.Current);
-        }
-        throw new InvalidDataException("WAV has no data chunk");
-    }
-}
