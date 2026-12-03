@@ -43,6 +43,11 @@ public sealed class HotkeyService : IDisposable
 
     public event Action<string>? StartFailed;
 
+    /// <summary>Ctrl+Alt+V: paste the last dictation again (the Mac's ⌃⌥V),
+    /// for when an app swallowed the paste. Raised off the key thread.</summary>
+    public event Action? RepasteRequested;
+    private bool _repasteKeyDown;
+
     /// <summary>Raised on the key thread for every key while a recording of
     /// a new shortcut is in progress (Settings → Record a shortcut).</summary>
     private Func<UKey, bool, HookAction>? _recorder;
@@ -82,6 +87,17 @@ public sealed class HotkeyService : IDisposable
         }
     }
 
+    /// <summary>Waits (bounded) until no modifier is held at all.</summary>
+    public async Task WaitForModifiersReleaseAsync(TimeSpan max)
+    {
+        var until = DateTime.UtcNow + max;
+        while (DateTime.UtcNow < until)
+        {
+            lock (_gate) { if (!_machine.AnyModifierHeld) return; }
+            await Task.Delay(15);
+        }
+    }
+
     /// <summary>A session ended: forget held keys in case a release was lost.</summary>
     public void ResetChord()
     {
@@ -99,6 +115,22 @@ public sealed class HotkeyService : IDisposable
         lock (_gate)
         {
             if (_recorder is { } r && !injected) return r(key, down);
+            if (!injected && key == UKey.V)
+            {
+                if (down && !_repasteKeyDown && _machine.IsHeld(UKey.LeftCtrl) && _machine.IsHeld(UKey.LeftAlt)
+                    && !_machine.IsHeld(UKey.LeftShift) && !_machine.IsHeld(UKey.LeftMeta))
+                {
+                    _repasteKeyDown = true;
+                    _machine.OnKey(key, down, injected); // still cancels a pending hold
+                    ThreadPool.QueueUserWorkItem(_ => RepasteRequested?.Invoke());
+                    return HookAction.Consume;
+                }
+                if (_repasteKeyDown)
+                {
+                    if (!down) _repasteKeyDown = false;
+                    return HookAction.Consume; // its repeat and release
+                }
+            }
             return _machine.OnKey(key, down, injected);
         }
     }

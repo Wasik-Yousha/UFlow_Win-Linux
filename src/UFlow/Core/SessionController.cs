@@ -94,6 +94,7 @@ public sealed class SessionController : IDisposable
     public void AttachToHotkey(HotkeyService hotkey)
     {
         _hotkey = hotkey;
+        hotkey.RepasteRequested += () => _ = RepasteLastAsync();
         StartToggleLoop(hotkey.Signals);
     }
 
@@ -304,6 +305,7 @@ public sealed class SessionController : IDisposable
                 // app would see Ctrl+Shift+Insert or Alt+V instead.
                 if (_hotkey is not null)
                     await _hotkey.WaitForChordReleaseAsync(TimeSpan.FromSeconds(1));
+                _lastPasted = corrected;
                 var result = _paster.Paste(corrected, _foregroundAtStart);
                 if (result == PasteResult.Failed && _paster.Unavailable is { } why)
                     SetError($"Couldn't type the text ({why}). It's on the clipboard: paste it with Ctrl+V.");
@@ -323,6 +325,19 @@ public sealed class SessionController : IDisposable
                 Finish(DictationPhase.Idle);
             }
         });
+    }
+
+    private string? _lastPasted;
+
+    /// <summary>Pastes the last dictation again (Ctrl+Alt+V).</summary>
+    public async Task RepasteLastAsync()
+    {
+        var text = _lastPasted ?? _history.All().FirstOrDefault()?.Text;
+        if (string.IsNullOrEmpty(text) || _paster is null) return;
+        lock (_stateLock) { if (_phase != DictationPhase.Idle) return; }
+        if (_hotkey is not null) await _hotkey.WaitForModifiersReleaseAsync(TimeSpan.FromSeconds(2));
+        var result = _paster.Paste(text, _paster.CaptureTarget());
+        Log.Info("session", $"re-paste result={result}");
     }
 
     /// <summary>History records the text, never the audio.</summary>

@@ -195,6 +195,18 @@ public sealed class HotkeyMachine
     /// <summary>Any key of the chord still physically held (paste waits for release).</summary>
     public bool AnyChordKeyHeld => _modifierDown || _triggerKeyDown;
 
+    /// <summary>Is this physical modifier held (any side when given a Left* key)?</summary>
+    public bool IsHeld(UKey m) => m switch
+    {
+        UKey.LeftCtrl => _pressedModifiers.Contains(UKey.LeftCtrl) || _pressedModifiers.Contains(UKey.RightCtrl),
+        UKey.LeftAlt => _pressedModifiers.Contains(UKey.LeftAlt) || _pressedModifiers.Contains(UKey.RightAlt),
+        UKey.LeftShift => _pressedModifiers.Contains(UKey.LeftShift) || _pressedModifiers.Contains(UKey.RightShift),
+        UKey.LeftMeta => _pressedModifiers.Contains(UKey.LeftMeta) || _pressedModifiers.Contains(UKey.RightMeta),
+        _ => _pressedModifiers.Contains(m),
+    };
+
+    public bool AnyModifierHeld => _pressedModifiers.Count > 0;
+
     /// <summary>Modifiers alone can only be held: a toggle needs a key.</summary>
     public static HotkeyMode EffectiveMode(HotkeyTrigger t, HotkeyMode requested) =>
         t.IsModifierOnly ? HotkeyMode.Hold : requested;
