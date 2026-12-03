@@ -124,4 +124,47 @@ public class CleanupReferenceTests
         Assert.Equal(32, tally.GetValueOrDefault("right"));
         Assert.Equal(6, tally.GetValueOrDefault("near"));
     }
+
+    /// <summary>Sample of make_python_reference.py's sweep of perturbed model outputs:
+    /// pass-1 pairs whose result depends on the 0.9 marker-deletion cost, and up to
+    /// three layouts per layout note (every rejection the layout pass can give).
+    /// The full sweep (10,997 pass-1 pairs, 853 layouts) was run once through
+    /// <see cref="CheckSweep"/> with 0 differences.</summary>
+    [Fact]
+    public void SweepSampleMatchesGuardPy()
+    {
+        var problems = CheckSweep(Ref.GetProperty("sweep_pass1"), Ref.GetProperty("sweep_pass2"), out var notes);
+        Assert.True(problems.Length == 0, problems.ToString());
+        Assert.Equal(60, Ref.GetProperty("sweep_pass1").GetArrayLength());
+        foreach (var note in new[] { "layout", "one line", "word changed", "list not contiguous", "item without ordinal",
+                                     "empty item", "ordinal is part of the sentence", "ordinal after a determiner",
+                                     "count mismatch", "unproven deletion", "no break justified", "bad sequence [1, 3]" })
+            Assert.Contains(note, notes);
+    }
+
+    internal static StringBuilder CheckSweep(JsonElement pass1, JsonElement pass2, out HashSet<string> notes)
+    {
+        var problems = new StringBuilder();
+        foreach (var r in pass1.EnumerateArray())
+        {
+            string said = r.Str("said")!, model = r.Str("model")!;
+            var polished = CleanupGuard.Polish(said, model);
+            var projected = CleanupGuard.Project(said, model);
+            if (polished != r.Str("polish") || projected != r.Str("project")
+                || CleanupGuard.FixQuestions(polished ?? projected) != r.Str("fixed"))
+                problems.Append($"\npass 1: said {CleanupEval.Show(said)} / model {CleanupEval.Show(model)}" +
+                                $"\n   py: {CleanupEval.Show(r.Str("project")!)} | {CleanupEval.Show(r.Str("polish") ?? "null")}" +
+                                $"\n   c#: {CleanupEval.Show(projected)} | {CleanupEval.Show(polished ?? "null")}");
+        }
+        notes = new HashSet<string>();
+        foreach (var r in pass2.EnumerateArray())
+        {
+            var (text, note) = CleanupGuard.Layout(r.Str("flat")!, r.Str("model")!);
+            notes.Add(note);
+            if (text != r.Str("text") || note != r.Str("note"))
+                problems.Append($"\nlayout: flat {CleanupEval.Show(r.Str("flat")!)} / model {CleanupEval.Show(r.Str("model")!)}" +
+                                $"\n   py: {CleanupEval.Show(r.Str("text")!)} ({r.Str("note")})\n   c#: {CleanupEval.Show(text)} ({note})");
+        }
+        return problems;
+    }
 }

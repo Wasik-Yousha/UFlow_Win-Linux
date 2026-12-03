@@ -208,6 +208,7 @@ public static class CleanupPipeline
     private static async Task<(string? Reply, Exception? Error)> AskAsync(
         ICleanupModel model, CleanupPrompt prompt, TimeSpan timeout, CleanupOptions options, CancellationToken ct)
     {
+        if (timeout <= TimeSpan.Zero) return (null, null);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
         try

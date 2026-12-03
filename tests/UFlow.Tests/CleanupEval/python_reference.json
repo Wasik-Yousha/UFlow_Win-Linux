@@ -4209,5 +4209,771 @@
    "project": "I'll send the invoice tomorrow and the contract on Friday",
    "fixed": "I'll send the invoice tomorrow and the contract on Friday."
   }
+ ],
+ "sweep_pass1": [
+  {
+   "said": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না",
+   "model": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা xyz.",
+   "polish": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি. না।",
+   "project": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না.",
+   "fixed": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি. না।"
+  },
+  {
+   "said": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না",
+   "model": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস xyz.",
+   "polish": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস নিচ্ছি. না।",
+   "project": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না.",
+   "fixed": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস নিচ্ছি. না।"
+  },
+  {
+   "said": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না",
+   "model": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন xyz.",
+   "polish": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন নিচ্ছি. না।",
+   "project": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না.",
+   "fixed": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন নিচ্ছি. না।"
+  },
+  {
+   "said": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না",
+   "model": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা xyz.",
+   "polish": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নিচ্ছি. না।",
+   "project": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নতুন অফিস টা নিচ্ছি না.",
+   "fixed": "আচ্ছা শোনো যেটা বলতে চাচ্ছিলাম সেটা হচ্ছে যে আমরা আমরা নিচ্ছি. না।"
+  },
+  {
+   "said": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে",
+   "model": "আমার মনে হয় xyz আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "polish": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "project": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "fixed": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে."
+  },
+  {
+   "said": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে",
+   "model": "আমার মনে xyz আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "polish": "আমার মনে যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "project": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "fixed": "আমার মনে যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে."
+  },
+  {
+   "said": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে",
+   "model": "আমার xyz আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "polish": "আমার যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "project": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "fixed": "আমার যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে."
+  },
+  {
+   "said": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে",
+   "model": "xyz আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "polish": "যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "project": "আমার মনে হয় যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে.",
+   "fixed": "যে মানে আমার মনে হয় প্রজেক্ট টা আরো দুই দিন লাগবে."
+  },
+  {
+   "said": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো",
+   "model": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে xyz শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "polish": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "project": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "fixed": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো."
+  },
+  {
+   "said": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো",
+   "model": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা xyz শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "polish": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "project": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "fixed": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো."
+  },
+  {
+   "said": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো",
+   "model": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি xyz শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "polish": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "project": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "fixed": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো."
+  },
+  {
+   "said": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো",
+   "model": "শোনো ইউশা তোমাকে একটা কথা বলতে xyz শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "polish": "শোনো ইউশা তোমাকে একটা কথা বলতে যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "project": "শোনো ইউশা তোমাকে একটা কথা বলতে চাচ্ছি সেটা হচ্ছে যে আচ্ছা শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো.",
+   "fixed": "শোনো ইউশা তোমাকে একটা কথা বলতে যে শোনো যেটা বলতেছিলাম আমাদের কালকে একটা ইভেন্ট আছে ওইখানে তুমি আর আমি যাবো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার xyz আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস xyz আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার xyz যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস xyz আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস xyz যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা xyz আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো",
+   "model": "ভাই রাকিব তোমাকে একটা জিনিস xyz যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "polish": "ভাই রাকিব তোমাকে একটা জিনিস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "project": "ভাই রাকিব তোমাকে একটা জিনিস জিজ্ঞেস করার ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো.",
+   "fixed": "ভাই রাকিব তোমাকে একটা জিনিস ছিল মানে আচ্ছা যেটা বলছিলাম তুমি কি রিপোর্ট টা পাঠাইছো."
+  },
+  {
+   "said": "মিটিং টা চারটায় না না পাঁচটায় হবে",
+   "model": "মিটিং xyz না পাঁচটায় হবে.",
+   "polish": "মিটিং চারটায় না না পাঁচটায় হবে.",
+   "project": "মিটিং টা চারটায় না না পাঁচটায় হবে.",
+   "fixed": "মিটিং চারটায় না না পাঁচটায় হবে."
+  },
+  {
+   "said": "মিটিং টা চারটায় না না পাঁচটায় হবে",
+   "model": "xyz না পাঁচটায় হবে.",
+   "polish": "চারটায় না না পাঁচটায় হবে.",
+   "project": "মিটিং টা চারটায় না না পাঁচটায় হবে.",
+   "fixed": "চারটায় না না পাঁচটায় হবে."
+  },
+  {
+   "said": "মিটিং টা চারটায় না না পাঁচটায় হবে",
+   "model": "মিটিং xyz পাঁচটায় হবে.",
+   "polish": "মিটিং চারটায় না না পাঁচটায় হবে.",
+   "project": "মিটিং টা চারটায় না না পাঁচটায় হবে.",
+   "fixed": "মিটিং চারটায় না না পাঁচটায় হবে."
+  },
+  {
+   "said": "মিটিং টা চারটায় না না পাঁচটায় হবে",
+   "model": "xyz পাঁচটায় হবে.",
+   "polish": "চারটায় না না পাঁচটায় হবে.",
+   "project": "মিটিং টা চারটায় না না পাঁচটায় হবে.",
+   "fixed": "চারটায় না না পাঁচটায় হবে."
+  },
+  {
+   "said": "আমাদের তিনটা না চারটা ল্যাপটপ লাগবে",
+   "model": "xyz চারটা ল্যাপটপ লাগবে.",
+   "polish": "তিনটা না চারটা ল্যাপটপ লাগবে.",
+   "project": "আমাদের তিনটা না চারটা ল্যাপটপ লাগবে.",
+   "fixed": "তিনটা না চারটা ল্যাপটপ লাগবে."
+  },
+  {
+   "said": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা",
+   "model": "ওকে বলো পাঁচশো টাকা xyz সাতশো টাকা.",
+   "polish": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা.",
+   "project": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা.",
+   "fixed": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা."
+  },
+  {
+   "said": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা",
+   "model": "ওকে বলো পাঁচশো xyz সাতশো টাকা.",
+   "polish": "ওকে বলো পাঁচশো পাঠাতে sorry সাতশো টাকা.",
+   "project": "ওকে বলো পাঁচশো টাকা পাঠাতে sorry সাতশো টাকা.",
+   "fixed": "ওকে বলো পাঁচশো পাঠাতে sorry সাতশো টাকা."
+  },
+  {
+   "said": "এটা urgent মানে আজকের মধ্যেই লাগবে",
+   "model": "এটা xyz আজকের মধ্যেই লাগবে.",
+   "polish": "এটা urgent মানে আজকের মধ্যেই লাগবে.",
+   "project": "এটা urgent মানে আজকের মধ্যেই লাগবে.",
+   "fixed": "এটা urgent মানে আজকের মধ্যেই লাগবে."
+  },
+  {
+   "said": "এটা urgent মানে আজকের মধ্যেই লাগবে",
+   "model": "xyz আজকের মধ্যেই লাগবে.",
+   "polish": "Urgent মানে আজকের মধ্যেই লাগবে.",
+   "project": "এটা urgent মানে আজকের মধ্যেই লাগবে.",
+   "fixed": "Urgent মানে আজকের মধ্যেই লাগবে."
+  },
+  {
+   "said": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না",
+   "model": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা xyz.",
+   "polish": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো. না।",
+   "project": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না.",
+   "fixed": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো. না।"
+  },
+  {
+   "said": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না",
+   "model": "আস্তে আস্তে সব ঠিক হয়ে যাবে xyz.",
+   "polish": "আস্তে আস্তে সব ঠিক হয়ে যাবে করো. না।",
+   "project": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না.",
+   "fixed": "আস্তে আস্তে সব ঠিক হয়ে যাবে করো. না।"
+  },
+  {
+   "said": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না",
+   "model": "আস্তে আস্তে সব ঠিক হয়ে xyz.",
+   "polish": "আস্তে আস্তে সব ঠিক হয়ে করো. না।",
+   "project": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না.",
+   "fixed": "আস্তে আস্তে সব ঠিক হয়ে করো. না।"
+  },
+  {
+   "said": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না",
+   "model": "আস্তে আস্তে সব ঠিক xyz.",
+   "polish": "আস্তে আস্তে সব ঠিক করো. না।",
+   "project": "আস্তে আস্তে সব ঠিক হয়ে যাবে চিন্তা করো না.",
+   "fixed": "আস্তে আস্তে সব ঠিক করো. না।"
+  },
+  {
+   "said": "deadline টা friday না monday করে দাও",
+   "model": "deadline টা xyz monday করে দাও.",
+   "polish": "Deadline টা friday না monday করে দাও.",
+   "project": "Deadline টা friday না monday করে দাও.",
+   "fixed": "Deadline টা friday না monday করে দাও."
+  },
+  {
+   "said": "deadline টা friday না monday করে দাও",
+   "model": "deadline xyz monday করে দাও.",
+   "polish": "Deadline friday না monday করে দাও.",
+   "project": "Deadline টা friday না monday করে দাও.",
+   "fixed": "Deadline friday না monday করে দাও."
+  },
+  {
+   "said": "deadline টা friday না monday করে দাও",
+   "model": "xyz monday করে দাও.",
+   "polish": "Friday না monday করে দাও.",
+   "project": "Deadline টা friday না monday করে দাও.",
+   "fixed": "Friday না monday করে দাও."
+  },
+  {
+   "said": "আমি না আসলে যেতে পারবো না",
+   "model": "xyz আসলে যেতে পারবো না.",
+   "polish": "আমি না আসলে যেতে পারবো না.",
+   "project": "আমি না আসলে যেতে পারবো না.",
+   "fixed": "আমি না আসলে যেতে পারবো না."
+  },
+  {
+   "said": "আমি না আসলে যেতে পারবো না",
+   "model": "আমি না আসলে যেতে xyz.",
+   "polish": "আমি না আসলে যেতে পারবো. না।",
+   "project": "আমি না আসলে যেতে পারবো না.",
+   "fixed": "আমি না আসলে যেতে পারবো. না।"
+  },
+  {
+   "said": "আমি না আসলে যেতে পারবো না",
+   "model": "আমি না আসলে xyz.",
+   "polish": "আমি না আসলে পারবো. না।",
+   "project": "আমি না আসলে যেতে পারবো না.",
+   "fixed": "আমি না আসলে পারবো. না।"
+  },
+  {
+   "said": "আমি না আসলে যেতে পারবো না",
+   "model": "আমি না xyz.",
+   "polish": "আমি না পারবো. না।",
+   "project": "আমি না আসলে যেতে পারবো না.",
+   "fixed": "আমি না পারবো. না।"
+  },
+  {
+   "said": "আমি না আসলে যেতে পারবো না",
+   "model": "আমি xyz.",
+   "polish": "আমি না আসলে যেতে পারবো. না।",
+   "project": "আমি না আসলে যেতে পারবো না.",
+   "fixed": "আমি না আসলে যেতে পারবো. না।"
+  },
+  {
+   "said": "আমার laptop laptop টা কাজ করছে না",
+   "model": "আমার laptop laptop টা কাজ xyz.",
+   "polish": "আমার laptop laptop টা কাজ করছে. না।",
+   "project": "আমার laptop laptop টা কাজ করছে না.",
+   "fixed": "আমার laptop laptop টা কাজ করছে. না।"
+  },
+  {
+   "said": "আমার laptop laptop টা কাজ করছে না",
+   "model": "আমার laptop laptop টা xyz.",
+   "polish": "আমার laptop laptop টা করছে. না।",
+   "project": "আমার laptop laptop টা কাজ করছে না.",
+   "fixed": "আমার laptop laptop টা করছে. না।"
+  },
+  {
+   "said": "আমার laptop laptop টা কাজ করছে না",
+   "model": "আমার laptop laptop xyz.",
+   "polish": "আমার laptop laptop করছে. না।",
+   "project": "আমার laptop laptop টা কাজ করছে না.",
+   "fixed": "আমার laptop laptop করছে. না।"
+  },
+  {
+   "said": "আমার laptop laptop টা কাজ করছে না",
+   "model": "আমার laptop xyz.",
+   "polish": "আমার laptop করছে. না।",
+   "project": "আমার laptop টা কাজ করছে না.",
+   "fixed": "আমার laptop করছে. না।"
+  },
+  {
+   "said": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো",
+   "model": "ফাইল টা xyz ফাইল টা আমি কালকে পাঠাবো.",
+   "polish": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "project": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "fixed": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো."
+  },
+  {
+   "said": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো",
+   "model": "ফাইল xyz ফাইল টা আমি কালকে পাঠাবো.",
+   "polish": "ফাইল আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "project": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "fixed": "ফাইল আমি মানে ফাইল টা আমি কালকে পাঠাবো."
+  },
+  {
+   "said": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো",
+   "model": "xyz ফাইল টা আমি কালকে পাঠাবো.",
+   "polish": "আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "project": "ফাইল টা আমি মানে ফাইল টা আমি কালকে পাঠাবো.",
+   "fixed": "আমি মানে ফাইল টা আমি কালকে পাঠাবো."
+  },
+  {
+   "said": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো",
+   "model": "আপা আপনাকে একটা কথা বলার ছিল xyz যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "polish": "আপা আপনাকে একটা কথা বলার ছিল আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "project": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "fixed": "আপা আপনাকে একটা কথা বলার ছিল আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো."
+  },
+  {
+   "said": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো",
+   "model": "আপা আপনাকে একটা কথা বলার xyz যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "polish": "আপা আপনাকে একটা কথা বলার আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "project": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "fixed": "আপা আপনাকে একটা কথা বলার আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো."
+  },
+  {
+   "said": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো",
+   "model": "আপা আপনাকে একটা কথা xyz যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "polish": "আপা আপনাকে একটা কথা আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "project": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "fixed": "আপা আপনাকে একটা কথা আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো."
+  },
+  {
+   "said": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো",
+   "model": "আপা আপনাকে একটা xyz যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "polish": "আপা আপনাকে একটা আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "project": "আপা আপনাকে একটা কথা বলার ছিল আসলে আচ্ছা যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো.",
+   "fixed": "আপা আপনাকে একটা আসলে যেটা বলছিলাম আজকে আমি একটু দেরি করে আসবো."
+  },
+  {
+   "said": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো",
+   "model": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি xyz আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "polish": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "project": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "fixed": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো."
+  },
+  {
+   "said": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো",
+   "model": "তো যেটা হচ্ছে যে আমরা আমরা xyz আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "polish": "তো যেটা হচ্ছে যে আমরা আমরা যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "project": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "fixed": "তো যেটা হচ্ছে যে আমরা আমরা যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো."
+  },
+  {
+   "said": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো",
+   "model": "তো যেটা হচ্ছে যে আমরা xyz আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "polish": "তো যেটা হচ্ছে যে আমরা যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "project": "তো যেটা হচ্ছে যে আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "fixed": "তো যেটা হচ্ছে যে আমরা যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো."
+  },
+  {
+   "said": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো",
+   "model": "তো যেটা হচ্ছে যে xyz আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "polish": "তো যেটা হচ্ছে যে যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "project": "তো যেটা হচ্ছে যে আমরা আমরা ভাবছি যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো.",
+   "fixed": "তো যেটা হচ্ছে যে যে মানে আমরা ভাবছি নতুন একটা প্রোডাক্ট লঞ্চ করবো."
+  },
+  {
+   "said": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে",
+   "model": "ট্রেন xyz না আটটায় ছাড়বে.",
+   "polish": "ট্রেন সাতটায় না না আটটায় ছাড়বে.",
+   "project": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে.",
+   "fixed": "ট্রেন সাতটায় না না আটটায় ছাড়বে."
+  },
+  {
+   "said": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে",
+   "model": "xyz না আটটায় ছাড়বে.",
+   "polish": "সাতটায় না না আটটায় ছাড়বে.",
+   "project": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে.",
+   "fixed": "সাতটায় না না আটটায় ছাড়বে."
+  },
+  {
+   "said": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে",
+   "model": "ট্রেন xyz আটটায় ছাড়বে.",
+   "polish": "ট্রেন সাতটায় না না আটটায় ছাড়বে.",
+   "project": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে.",
+   "fixed": "ট্রেন সাতটায় না না আটটায় ছাড়বে."
+  },
+  {
+   "said": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে",
+   "model": "xyz আটটায় ছাড়বে.",
+   "polish": "সাতটায় না না আটটায় ছাড়বে.",
+   "project": "ট্রেন টা সাতটায় না না আটটায় ছাড়বে.",
+   "fixed": "সাতটায় না না আটটায় ছাড়বে."
+  },
+  {
+   "said": "রুম নম্বর বারো sorry তেরো",
+   "model": "রুম নম্বর xyz তেরো.",
+   "polish": "রুম নম্বর বারো sorry তেরো.",
+   "project": "রুম নম্বর বারো sorry তেরো.",
+   "fixed": "রুম নম্বর বারো sorry তেরো."
+  }
+ ],
+ "sweep_pass2": [
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\n1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "text": "The new policy has two parts:\n1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "note": "layout"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts: 1. Everyone works from the office on Tuesdays. 2. Meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "one line"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\n- Everyone works from the office on Tuesdays.\n- Meetings end by four.",
+   "text": "The new policy has two parts:\n1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "note": "layout"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\nEveryone works from the office on Tuesdays.\nMeetings end by four.",
+   "text": "The new policy has two parts:\n1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "note": "layout"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "one line"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "item without ordinal"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\n2. Meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "bad sequence [1]"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\n1. Everyone works from the office on Tuesdays.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "bad sequence [1]"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "1. Everyone works from the office on Tuesdays.\nThe new policy has two parts:\n2. Meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "word changed"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\n2. Meetings end by four.\n1. Everyone works from the office on Tuesdays.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "word changed"
+  },
+  {
+   "flat": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "model": "The new policy has two parts:\nbanana. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "text": "The new policy has two parts, firstly everyone works from the office on Tuesdays, and secondly meetings end by four.",
+   "note": "word changed"
+  },
+  {
+   "flat": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "model": "The new policy has two parts: 1. Everyone works from the office on Tuesdays. 2. Meetings end by four.",
+   "text": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "note": "one line"
+  },
+  {
+   "flat": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "model": "The new policy has two parts.\nFirstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "text": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "note": "no break justified"
+  },
+  {
+   "flat": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "model": "1. Everyone works from the office on Tuesdays.\n2. Meetings end by four.",
+   "text": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "note": "item without ordinal"
+  },
+  {
+   "flat": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "model": "The new policy has two parts:\n2. Meetings end by four.",
+   "text": "The new policy has two parts. Firstly, everyone works from the office on Tuesdays, and secondly, meetings end by four.",
+   "note": "bad sequence [1]"
+  },
+  {
+   "flat": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "model": "1. Fill in the form.\n2. Book an appointment.\n3. Bring two photos.\n4. Pay the fee at the counter.",
+   "text": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "note": "item without ordinal"
+  },
+  {
+   "flat": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "model": "To apply for the visa:\n2. Book an appointment.\n3. Bring two photos.\n4. Pay the fee at the counter.",
+   "text": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "note": "bad sequence [1, 3, 'last']"
+  },
+  {
+   "flat": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "model": "To apply for the visa:\n1. Fill in the form.\n3. Bring two photos.\n4. Pay the fee at the counter.",
+   "text": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "note": "unproven deletion"
+  },
+  {
+   "flat": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "model": "To apply for the visa:\n1. Fill in the form.\n2. Book an appointment.\n4. Pay the fee at the counter.",
+   "text": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "note": "unproven deletion"
+  },
+  {
+   "flat": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "model": "To apply for the visa:\n1. Fill in the form.\n2. Book an appointment.\n3. Bring two photos.",
+   "text": "To apply for the visa, first fill in the form, second book an appointment, third bring two photos, and finally pay the fee at the counter.",
+   "note": "unproven deletion"
+  },
+  {
+   "flat": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "model": "Can you do three things for me?\nFirst, email the client, second, update the tracker, and third, book the meeting room.",
+   "text": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "note": "no break justified"
+  },
+  {
+   "flat": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "model": "Can you do three things for me:\n2. Update the tracker.\n3. Book the meeting room.",
+   "text": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "note": "bad sequence [1, 3]"
+  },
+  {
+   "flat": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "model": "Can you do three things for me:\n1. Email the client.\n3. Book the meeting room.",
+   "text": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "note": "count mismatch"
+  },
+  {
+   "flat": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "model": "Can you do three things for me:\n1. Email the client.\n2. Update the tracker.",
+   "text": "Can you do three things for me? First, email the client, second, update the tracker, and third, book the meeting room.",
+   "note": "count mismatch"
+  },
+  {
+   "flat": "I need three things, first send the invoice, second call the bank, and third update the sheet.",
+   "model": "I need three things:\n2. Call the bank.\n3. Update the sheet.",
+   "text": "I need three things, first send the invoice, second call the bank, and third update the sheet.",
+   "note": "bad sequence [1, 3]"
+  },
+  {
+   "flat": "I need three things, first send the invoice, second call the bank, and third update the sheet.",
+   "model": "I need three things:\n1. Send the invoice.\n3. Update the sheet.",
+   "text": "I need three things, first send the invoice, second call the bank, and third update the sheet.",
+   "note": "count mismatch"
+  },
+  {
+   "flat": "I need three things: first, send the invoice; second, call the bank; and third, update the sheet.",
+   "model": "I need three things:\n2. Call the bank.\n3. Update the sheet.",
+   "text": "I need three things: first, send the invoice; second, call the bank; and third, update the sheet.",
+   "note": "bad sequence [1, 3]"
+  },
+  {
+   "flat": "There are two problems with the build. First, the tests are slow, and second, the cache keeps breaking.",
+   "model": "There are two problems with the build.\nFirst, the tests are slow, and second, the cache keeps breaking.",
+   "text": "There are two problems with the build. First, the tests are slow, and second, the cache keeps breaking.",
+   "note": "no break justified"
+  },
+  {
+   "flat": "For the launch, firstly finish the landing page, secondly record the demo video, thirdly write the press release, and lastly email the beta users.",
+   "model": "For the launch:\n2. Record the demo video.\n3. Write the press release.\n4. Email the beta users.",
+   "text": "For the launch, firstly finish the landing page, secondly record the demo video, thirdly write the press release, and lastly email the beta users.",
+   "note": "bad sequence [1, 3, 'last']"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "model": "Here is the plan:\n2. Send the invites.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "note": "bad sequence [1, 3, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "model": "Here is the plan:\n1. Book the venue.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "note": "bad sequence [1, 2, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "model": "Here is the plan:\n1. Book the venue.\n2. Send the invites.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue, number two, send the invites, number three, order the food, number four, hire a photographer, and number five, print the badges.",
+   "note": "bad sequence [1, 2, 3, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "model": "Here is the plan:\n2. Send the invites.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "note": "bad sequence [1, 3, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "model": "Here is the plan:\n1. Book the venue.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "note": "bad sequence [1, 2, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "model": "Here is the plan:\n1. Book the venue.\n2. Send the invites.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one, book the venue; number two, send the invites; number three, order the food; number four, hire a photographer; and number five, print the badges.",
+   "note": "bad sequence [1, 2, 3, 5]"
+  },
+  {
+   "flat": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "model": "To set it up:\n2. Sign in with your work email.\n3. Turn on notifications.",
+   "text": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "note": "bad sequence [1, 'last']"
+  },
+  {
+   "flat": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "model": "To set it up:\n1. Install the app.\n3. Turn on notifications.",
+   "text": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "note": "bad sequence [1, 'mid']"
+  },
+  {
+   "flat": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "model": "To set it up:\n1. Install the app.\n2. Sign in with your work email.",
+   "text": "To set it up, first install the app, next sign in with your work email, and finally turn on notifications.",
+   "note": "bad sequence [1, 'mid']"
+  },
+  {
+   "flat": "For the launch: firstly finish the landing page secondly record the demo video thirdly write the press release and lastly email the beta users",
+   "model": "For the launch:\n2. Record the demo video.\n3. Write the press release.\n4. Email the beta users.",
+   "text": "For the launch: firstly finish the landing page secondly record the demo video thirdly write the press release and lastly email the beta users",
+   "note": "bad sequence [1, 3, 'last']"
+  },
+  {
+   "flat": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "model": "Here is the plan:\n2. Send the invites.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "note": "bad sequence [1, 3, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "model": "Here is the plan:\n1. Book the venue.\n3. Order the food.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "note": "bad sequence [1, 2, 4, 5]"
+  },
+  {
+   "flat": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "model": "Here is the plan:\n1. Book the venue.\n2. Send the invites.\n4. Hire a photographer.\n5. Print the badges.",
+   "text": "Here is the plan: number one book the venue number two send the invites number three order the food number four hire a photographer and number five print the badges",
+   "note": "bad sequence [1, 2, 3, 5]"
+  },
+  {
+   "flat": "To set it up: first install the app next sign in with your work email and finally turn on notifications",
+   "model": "To set it up:\n2. Sign in with your work email.\n3. Turn on notifications.",
+   "text": "To set it up: first install the app next sign in with your work email and finally turn on notifications",
+   "note": "bad sequence [1, 'last']"
+  },
+  {
+   "flat": "To set it up: first install the app next sign in with your work email and finally turn on notifications",
+   "model": "To set it up:\n1. Install the app.\n3. Turn on notifications.",
+   "text": "To set it up: first install the app next sign in with your work email and finally turn on notifications",
+   "note": "bad sequence [1, 'mid']"
+  },
+  {
+   "flat": "The first car was red, and the second car was blue.",
+   "model": "The\n1. first car was red, and the\n2. second car was blue.",
+   "text": "The first car was red, and the second car was blue.",
+   "note": "ordinal after a determiner"
+  },
+  {
+   "flat": "The first car was red, and the second car was blue.",
+   "model": "The\n- first car was red, and the\n- second car was blue.",
+   "text": "The first car was red, and the second car was blue.",
+   "note": "ordinal after a determiner"
+  },
+  {
+   "flat": "The first car was red, and the second car was blue.",
+   "model": "The\nfirst car was red, and the\nsecond car was blue.",
+   "text": "The first car was red, and the second car was blue.",
+   "note": "ordinal after a determiner"
+  },
+  {
+   "flat": "First place went to Sam and second place went to Rafi.",
+   "model": "1. First place went to Sam and\n2. second place went to Rafi.",
+   "text": "First place went to Sam and second place went to Rafi.",
+   "note": "ordinal is part of the sentence"
+  },
+  {
+   "flat": "First place went to Sam and second place went to Rafi.",
+   "model": "- First place went to Sam and\n- second place went to Rafi.",
+   "text": "First place went to Sam and second place went to Rafi.",
+   "note": "ordinal is part of the sentence"
+  },
+  {
+   "flat": "First place went to Sam and second place went to Rafi.",
+   "model": "First place went to Sam and\nsecond place went to Rafi.",
+   "text": "First place went to Sam and second place went to Rafi.",
+   "note": "ordinal is part of the sentence"
+  },
+  {
+   "flat": "First buy milk. Then relax. Second call mom.",
+   "model": "1. First buy milk.\nThen relax.\n2. Second call mom.",
+   "text": "First buy milk. Then relax. Second call mom.",
+   "note": "list not contiguous"
+  },
+  {
+   "flat": "First buy milk. Then relax. Second call mom.",
+   "model": "- First buy milk.\nThen relax.\n- Second call mom.",
+   "text": "First buy milk. Then relax. Second call mom.",
+   "note": "list not contiguous"
+  },
+  {
+   "flat": "First buy milk. Then relax. Second call mom.",
+   "model": "First buy milk.\nThen relax.\nSecond call mom.",
+   "text": "First buy milk. Then relax. Second call mom.",
+   "note": "bad sequence [1, 'mid', 2]"
+  },
+  {
+   "flat": "First buy milk. Then relax. Second call mom.",
+   "model": "1. First buy milk.\n1. Then relax.\n2. Second call mom.",
+   "text": "First buy milk. Then relax. Second call mom.",
+   "note": "bad sequence [1, 'mid', 2]"
+  },
+  {
+   "flat": "First and second we go.",
+   "model": "1. First and\n2. second we go.",
+   "text": "First and second we go.",
+   "note": "empty item"
+  },
+  {
+   "flat": "First and second we go.",
+   "model": "- First and\n- second we go.",
+   "text": "First and second we go.",
+   "note": "empty item"
+  },
+  {
+   "flat": "First and second we go.",
+   "model": "First and\nsecond we go.",
+   "text": "First and second we go.",
+   "note": "empty item"
+  }
  ]
 }

@@ -82,6 +82,24 @@ public class CleanupPipelineTests
     }
 
     [Fact]
+    public async Task SpokenCommandsApplyOnlyInConservativeMode()
+    {
+        // As on the Mac: in polish mode LayoutRequest returns null for a spoken
+        // command and the polished text is typed, so "new paragraph" stays as words.
+        const string said = "hi team new paragraph the report is ready new line thanks";
+        var model = new FakeModel(_ => "Hi team new paragraph the report is ready new line thanks.");
+        Assert.Equal("Hi team,\n\nThe report is ready.\nThanks.",
+            (await CleanupPipeline.RunAsync(said, model, new CleanupOptions { Polish = false })).Text);
+        Assert.Equal("Hi team new paragraph the report is ready new line thanks.",
+            (await CleanupPipeline.RunAsync(said, model)).Text);
+    }
+
+    [Fact]
+    public async Task ZeroBudgetKeepsTheText() =>
+        Assert.Equal(new CleanupResult(Said, CleanupOutcome.NoAnswer),
+            await CleanupPipeline.RunAsync(Said, new FakeModel(_ => "x"), new CleanupOptions { Budget = TimeSpan.FromSeconds(-1) }));
+
+    [Fact]
     public async Task NoAnswerInTimeKeepsTheText()
     {
         var hangs = new FakeModel(async (_, ct) => { await Task.Delay(Timeout.Infinite, ct); return "never"; });
