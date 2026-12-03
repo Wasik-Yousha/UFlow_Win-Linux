@@ -60,6 +60,12 @@ internal static class Program
                 AttachParentConsole();
                 return DevCommands.TranscribeAsync(args.Skip(ti + 1)).GetAwaiter().GetResult();
             }
+            var si = Array.IndexOf(args, "--simulate");
+            if (si >= 0 && si + 1 < args.Length)
+            {
+                AttachParentConsole();
+                return DevCommands.SimulateAsync(args[si + 1]).GetAwaiter().GetResult();
+            }
             var ri = Array.IndexOf(args, "--record-test");
             if (ri >= 0)
             {

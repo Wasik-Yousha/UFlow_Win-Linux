@@ -220,6 +220,7 @@ public sealed class SessionController : IDisposable
             RecordingStartedAt = _armedAt;
             Log.Info("session", "recording (armed)");
             Sounds.Play(Sfx.RecordDown);
+            StartProgressive();
             RaisePhase(DictationPhase.Recording);
             return;
         }
@@ -233,6 +234,7 @@ public sealed class SessionController : IDisposable
             RecordingStartedAt = DateTimeOffset.UtcNow;
             Log.Info("session", "recording");
             Sounds.Play(Sfx.RecordDown);
+            StartProgressive();
             RaisePhase(DictationPhase.Recording);
         }
         catch (MicUnavailableException m)
@@ -254,6 +256,7 @@ public sealed class SessionController : IDisposable
             try
             {
                 var samples = _audio.Stop();
+                var (pieces, committed) = await FinishProgressiveAsync();
                 var seconds = samples.Length / 16000.0; // capture is 16 kHz mono
                 if (samples.Length < 1600 / 2) // < ~50 ms: treat as empty tap
                 {
@@ -265,7 +268,13 @@ public sealed class SessionController : IDisposable
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
                 await _engine.EnsureReadyAsync(cts.Token);
 
-                var text = await _engine.DecodeAsync(samples, cts.Token);
+                var decodeStart = DateTime.UtcNow;
+                var tail = committed < samples.Length ? samples[committed..] : Array.Empty<float>();
+                var tailText = tail.Length >= 1600 ? await _engine.DecodeAsync(tail, cts.Token) : "";
+                if (!string.IsNullOrWhiteSpace(tailText)) pieces.Add(tailText);
+                var text = string.Join(" ", pieces);
+                Log.Info("session",
+                    $"decoded {seconds:F1} s in {pieces.Count} piece(s); after-stop wait {(DateTime.UtcNow - decodeStart).TotalMilliseconds:F0} ms");
                 if (string.IsNullOrWhiteSpace(text))
                 {
                     Log.Info("session", "transcript empty; no paste, no clipboard change");
@@ -328,6 +337,71 @@ public sealed class SessionController : IDisposable
     }
 
     private string? _lastPasted;
+
+    // ---- Transcribing while the person is still talking --------------------
+    // Like the Mac: after 10 s, every finished stretch of speech (cut at a
+    // real pause) is decoded in the background, so letting go only waits for
+    // the last few seconds instead of the whole recording.
+    private static readonly TimeSpan ProgressiveAfter = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan MinPause = TimeSpan.FromMilliseconds(450);
+    private static readonly TimeSpan MinPiece = TimeSpan.FromSeconds(2.5);
+    private readonly List<string> _pieces = new();
+    private int _committed;
+    private Task _progressive = Task.CompletedTask;
+    private CancellationTokenSource? _progressiveStop;
+
+    private void StartProgressive()
+    {
+        _pieces.Clear();
+        _committed = 0;
+        _progressiveStop = new CancellationTokenSource();
+        var stop = _progressiveStop.Token;
+        // Load the model while the person talks (the Mac does the same), so the
+        // first dictation after launch doesn't wait for it at the end.
+        _ = Task.Run(async () =>
+        {
+            try { await _engine.EnsureReadyAsync(_lifetime.Token); }
+            catch (Exception ex) { Log.Warn("engine", $"preload failed: {ex.GetType().Name}"); }
+        });
+        _progressive = Task.Run(async () =>
+        {
+            while (true)
+            {
+                try { await Task.Delay(700, stop); }
+                catch (OperationCanceledException) { return; }
+                try
+                {
+                    var total = _audio.SampleCount;
+                    if (total < ProgressiveAfter.TotalSeconds * PauseCutter.Rate) continue;
+                    if (_engine.State != EngineState.Ready) continue;
+                    if (total - _committed < (MinPiece.TotalSeconds + 1) * PauseCutter.Rate) continue;
+                    var window = _audio.Slice(_committed, total);
+                    if (PauseCutter.FindCut(window, MinPause, MinPiece) is not { } cut) continue;
+                    var text = await _engine.DecodeAsync(window[..cut], _lifetime.Token);
+                    if (!string.IsNullOrWhiteSpace(text)) _pieces.Add(text);
+                    _committed += cut;
+                    Log.Info("session", $"piece decoded while talking ({cut / (double)PauseCutter.Rate:F1} s)");
+                }
+                catch (OperationCanceledException) { return; }
+                catch (Exception ex)
+                {
+                    // The final pass decodes everything not committed, so a
+                    // failed piece costs time, never words.
+                    Log.Warn("session", $"piece decode failed: {ex.GetType().Name}");
+                    return;
+                }
+            }
+        });
+    }
+
+    /// <summary>Stops background decoding and returns the pieces done so far
+    /// plus where the undecoded tail starts.</summary>
+    private async Task<(List<string> pieces, int committed)> FinishProgressiveAsync()
+    {
+        _progressiveStop?.Cancel();
+        try { await _progressive; } catch { }
+        return (new List<string>(_pieces), _committed);
+    }
 
     /// <summary>Pastes the last dictation again (Ctrl+Alt+V).</summary>
     public async Task RepasteLastAsync()

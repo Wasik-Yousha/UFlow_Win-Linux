@@ -103,7 +103,9 @@ public sealed class ParakeetEngine : IDisposable
                     Joiner = joiner,
                 };
                 config.ModelConfig.Tokens = tokens;
-                config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+                config.ModelConfig.NumThreads = int.TryParse(Environment.GetEnvironmentVariable("UFLOW_THREADS"), out var nt) && nt > 0
+                    ? nt
+                    : Math.Clamp(Environment.ProcessorCount / 2, 1, 4); // measured: more threads are slower on a 20-core i7
                 config.ModelConfig.Debug = 0;
                 config.ModelConfig.Provider = "cpu";
 

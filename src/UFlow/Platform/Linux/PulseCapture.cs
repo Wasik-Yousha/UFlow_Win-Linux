@@ -34,14 +34,15 @@ public sealed unsafe class PulseCapture : IAudioCapture
     [DllImport("libpulse.so.0")]
     private static extern IntPtr pa_strerror(int error);
 
-    private readonly object _lock = new();
-    private readonly List<float[]> _chunks = new();
+    private readonly SampleBuffer _samples = new();
     private readonly LevelMeter _meter = new();
     private IntPtr _stream;
     private Thread? _reader;
     private volatile bool _running;
 
     public bool IsRecording => _running;
+    public int SampleCount => _samples.Count;
+    public float[] Slice(int start, int end) => _samples.Slice(start, end);
     public event Action<float>? LevelChanged;
 
     public static bool IsAvailable(out string detail)
@@ -86,7 +87,7 @@ public sealed unsafe class PulseCapture : IAudioCapture
             throw new MicUnavailableException("No microphone is available. Pick one in Settings → Sound → Input.");
         }
 
-        lock (_lock) _chunks.Clear();
+        _samples.Clear();
         _stream = s;
         _running = true;
         _reader = new Thread(ReadLoop) { Name = "UFlow.PulseCapture", IsBackground = true };
@@ -107,9 +108,8 @@ public sealed unsafe class PulseCapture : IAudioCapture
                 Log.Warn("audio", $"read failed ({err}); capture ends");
                 break;
             }
-            var copy = (float[])buf.Clone();
-            lock (_lock) _chunks.Add(copy);
-            if (_meter.TryLevel(copy, out var level))
+            _samples.Append(buf);
+            if (_meter.TryLevel(buf, out var level))
                 try { LevelChanged?.Invoke(level); } catch { }
         }
     }
@@ -127,15 +127,7 @@ public sealed unsafe class PulseCapture : IAudioCapture
             pa_simple_free(_stream);
         }
         _stream = IntPtr.Zero;
-        float[] result;
-        lock (_lock)
-        {
-            var total = _chunks.Sum(c => c.Length);
-            result = new float[total];
-            var o = 0;
-            foreach (var c in _chunks) { c.CopyTo(result, o); o += c.Length; }
-            _chunks.Clear();
-        }
+        var result = _samples.ToArray();
         Log.Info("audio", $"stopped, seconds={result.Length / (double)Rate:F1}");
         return result;
     }

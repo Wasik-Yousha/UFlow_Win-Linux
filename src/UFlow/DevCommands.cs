@@ -40,6 +40,65 @@ internal static class DevCommands
         return 0;
     }
 
+    /// <summary>
+    /// Plays a WAV through the real SessionController in real time, as if it
+    /// came from the mic (window-started, so nothing is pasted), and reports
+    /// how long the text took after "stop" — the number that matters.
+    /// </summary>
+    public static async Task<int> SimulateAsync(string file)
+    {
+        var (engine, dict) = await ReadyAsync();
+        var samples = Wav.Read16kMono(file);
+        var root = Directory.CreateTempSubdirectory("uflow-sim").FullName;
+        var history = new HistoryStore(Path.Combine(root, "history.json"));
+        var fake = new FakeCapture(samples);
+        using var session = new SessionController(engine, dict, history, fake, injector: null);
+        var done = new TaskCompletionSource<TranscriptEntry>();
+        session.TranscriptAdded += e => done.TrySetResult(e);
+
+        session.ToggleNow(DictationSource.Window);
+        await Task.Delay(TimeSpan.FromSeconds(samples.Length / 16000.0));
+        var stoppedAt = DateTime.UtcNow;
+        session.ToggleNow(DictationSource.Window);
+        var entry = await done.Task.WaitAsync(TimeSpan.FromMinutes(2));
+        Console.WriteLine($"{samples.Length / 16000.0:F1} s of speech; text ready {(DateTime.UtcNow - stoppedAt).TotalMilliseconds:F0} ms after stop");
+        Console.WriteLine($"  {entry.Text}");
+        return 0;
+    }
+
+    private sealed class FakeCapture : UFlow.Core.Audio.IAudioCapture
+    {
+        private readonly float[] _source;
+        private readonly UFlow.Core.Audio.SampleBuffer _buf = new();
+        private DateTime _start;
+        private Timer? _timer;
+        private int _fed;
+        public FakeCapture(float[] source) => _source = source;
+        public bool IsRecording { get; private set; }
+        public int SampleCount => _buf.Count;
+        public float[] Slice(int start, int end) => _buf.Slice(start, end);
+        public event Action<float>? LevelChanged { add { } remove { } }
+        public void Start()
+        {
+            _buf.Clear(); _fed = 0; _start = DateTime.UtcNow; IsRecording = true;
+            _timer = new Timer(_ => Feed(), null, 0, 20);
+        }
+        private void Feed()
+        {
+            lock (_buf)
+            {
+                var due = Math.Min(_source.Length, (int)((DateTime.UtcNow - _start).TotalSeconds * 16000));
+                if (due > _fed) { _buf.Append(_source.AsSpan(_fed, due - _fed)); _fed = due; }
+            }
+        }
+        public float[] Stop()
+        {
+            _timer?.Dispose(); Feed(); IsRecording = false;
+            return _buf.ToArray();
+        }
+        public void Dispose() => _timer?.Dispose();
+    }
+
     private static async Task<(ParakeetEngine, DictionaryService)> ReadyAsync()
     {
         var paths = AppPaths.CreateDefault();
