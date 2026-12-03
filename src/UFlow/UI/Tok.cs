@@ -138,6 +138,12 @@ public static class Tok
         };
 
         public static IBrush Chassis => Vertical(C.ChassisTop, C.ChassisBottom);
+        /// <summary>The Mac's <c>.emboss()</c>: a hairline lit from above, so a
+        /// module reads as raised. Use as a BorderBrush.</summary>
+        public static IBrush Emboss => Vertical(C.ChassisEdgeHi, C.ChassisEdgeLo);
+        /// <summary><c>.emboss(inset: true)</c>: the same light, reversed, so a
+        /// well or a pressed key reads as sunk.</summary>
+        public static IBrush EmbossInset => Vertical(C.ChassisEdgeLo, C.ChassisEdgeHi);
         public static IBrush Record => Vertical(C.RecordTop, C.RecordBottom);
         public static IBrush Stop => Vertical(C.StopTop, C.StopBottom);
     }
@@ -196,6 +202,27 @@ public static class Tok
         public const double LedDigitHeight = 34;
         public const double LedDigitWidth = 20;
         public const double LedSegment = 4;
+    }
+
+    /// <summary>Shadows and glows (the Mac's Tok.Sh).</summary>
+    public static class Sh
+    {
+        public const double LedGlowRadius = 6;
+        public const double LedGlowOpacity = 0.55;
+
+        /// <summary>The halo round a lit LED lamp or switch knob.</summary>
+        public static BoxShadows LedGlow
+        {
+            get
+            {
+                var c = ((SolidColorBrush)C.LedLamp).Color;
+                return new BoxShadows(new BoxShadow
+                {
+                    Blur = LedGlowRadius,
+                    Color = Color.FromArgb((byte)(LedGlowOpacity * 255), c.R, c.G, c.B),
+                });
+            }
+        }
     }
 
     /// <summary>2pt base grid.</summary>

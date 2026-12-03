@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using UFlow.Core;
 using UFlow.UI.Deck;
@@ -12,8 +13,9 @@ namespace UFlow.UI;
 
 /// <summary>
 /// The boombox window: hardware deck on top, TRANSCRIPTIONS / DICTIONARY
-/// below. Built in code rather than XAML so the single-file exe carries no
-/// markup or image assets.
+/// below, and Settings behind the gear at the right of the tab strip. Built in
+/// code rather than XAML so the single-file exe carries no markup or image
+/// assets.
 ///
 /// Recordings started here go to history instead of being pasted — pasting
 /// into ourselves is not what anyone wants. That rule lives in
@@ -25,28 +27,41 @@ public sealed class MainWindow : Window
     private readonly HistoryStore _history;
     private readonly DictionaryService _dictionary;
     private readonly AppPaths _paths;
+    private readonly ISettingsHost _settings;
 
     private readonly DeckView _deck = new();
     private readonly TextBox _search;
     private readonly StackPanel _list = new() { Spacing = Tok.S.S8 };
     private readonly TextBlock _count;
-    private readonly Button _tabTranscriptions;
-    private readonly Button _tabDictionary;
+    private readonly DeckButton _tabTranscriptions;
+    private readonly DeckButton _tabDictionary;
+    private readonly DeckButton _gear;
+    private readonly Border _gearFace;
+    private readonly Avalonia.Controls.Shapes.Path _gearIcon;
+    private readonly Border _gearUnderline;
     private readonly Button _footerAction;
+    private Control _listPane = null!;
+    private readonly Panel _pages = new();
+    private SettingsView? _settingsView; // built on first open
 
     private bool _showingDictionary;
+    private bool _showingSettings;
 
     private readonly Action<DictationPhase> _onPhase;
     private readonly Action<float> _onLevel;
     private readonly Action<TranscriptEntry> _onTranscript;
 
+    /// <param name="settings">Where Settings reads and saves. Defaults to the
+    /// running agent; hosted without one (the headless UI tests), the page
+    /// works on an in-memory copy.</param>
     public MainWindow(SessionController session, HistoryStore history,
-        DictionaryService dictionary, AppPaths paths)
+        DictionaryService dictionary, AppPaths paths, ISettingsHost? settings = null)
     {
         _session = session;
         _history = history;
         _dictionary = dictionary;
         _paths = paths;
+        _settings = settings ?? (ISettingsHost?)App.Services ?? new MemorySettingsHost();
 
         Title = "UFlow";
         Icon = Tok.AppIcon;
@@ -55,6 +70,9 @@ public sealed class MainWindow : Window
         MinWidth = Tok.L.WindowMinWidth;
         MinHeight = Tok.L.WindowMinHeight;
         Background = Tok.C.AppBg;
+        // Menus and the text box come from the Fluent theme: keep them on the
+        // same side as the tokens, not on the OS's.
+        RequestedThemeVariant = Tok.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _search = new TextBox
@@ -73,6 +91,28 @@ public sealed class MainWindow : Window
 
         _tabTranscriptions = Tab("Transcriptions", () => SwitchTo(dictionary: false));
         _tabDictionary = Tab("Dictionary", () => SwitchTo(dictionary: true));
+        _gearIcon = new Avalonia.Controls.Shapes.Path
+        {
+            Data = DeckParts.Gear(15),
+            Width = 15,
+            Height = 15,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _gearUnderline = Underline();
+        _gearFace = new Border
+        {
+            Width = 34,
+            Height = 30,
+            CornerRadius = new CornerRadius(Tok.R.Panel),
+            BorderThickness = new Thickness(Tok.W.Hairline),
+            ClipToBounds = true,
+            Child = new Grid { Children = { _gearIcon, _gearUnderline } },
+        };
+        _gear = new DeckButton { Name = "settings-gear", Content = _gearFace };
+        _gear.Click += (_, _) => ToggleSettings();
+        _gear.HoverChanged += _ => StyleTabs();
+        ToolTip.SetTip(_gear, "Settings");
         _count = (TextBlock)Tok.Text("", Tok.T.Count, Tok.C.TextSecondary);
         _footerAction = LinkButton("Delete all", Tok.C.Danger, OnFooterAction);
 
@@ -97,6 +137,7 @@ public sealed class MainWindow : Window
         // Quit sets _reallyClosing first so shutdown is not blocked by this.
         Closing += (_, e) =>
         {
+            _settingsView?.CancelRecording();
             if (_reallyClosing) return;
             e.Cancel = true;
             Hide();
@@ -113,11 +154,9 @@ public sealed class MainWindow : Window
         _deck.Margin = new Thickness(0, 0, 0, Tok.S.S12);
         root.Children.Add(_deck);
 
-        var tabs = new Grid
-        {
-            Height = Tok.L.TabStripHeight,
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-        };
+        // The tab strip is a strip of chassis with the tabs set into it as
+        // keys; the gear at the right is one more key, at the same inset.
+        var tabs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         var tabGroup = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -127,22 +166,42 @@ public sealed class MainWindow : Window
         };
         tabs.Children.Add(tabGroup);
 
+        var wordmark = Tok.Text("UFlow", Tok.T.Tab, Tok.C.Accent);
+        wordmark.VerticalAlignment = VerticalAlignment.Center;
         var right = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = Tok.S.S8,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Children =
-            {
-                Tok.Text("UFlow", Tok.T.Wordmark, Tok.C.Accent),
-                LinkButton("Settings", Tok.C.TextSecondary, ShowSettings),
-            },
+            Children = { wordmark, DeckParts.Waveform(Tok.C.Accent), _gear },
         };
         Grid.SetColumn(right, 2);
         tabs.Children.Add(right);
-        DockPanel.SetDock(tabs, Dock.Top);
-        root.Children.Add(tabs);
+        var strip = new Border
+        {
+            Height = Tok.L.TabStripHeight,
+            Background = Tok.Grad.Chassis,
+            CornerRadius = new CornerRadius(Tok.R.Panel),
+            BorderThickness = new Thickness(Tok.W.Hairline),
+            BorderBrush = Tok.Grad.Emboss,
+            Padding = new Thickness(Tok.S.S12, 0),
+            Margin = new Thickness(0, 0, 0, Tok.S.S12),
+            Child = tabs,
+        };
+        DockPanel.SetDock(strip, Dock.Top);
+        root.Children.Add(strip);
+
+        // Below the strip: the list page, or Settings in its place.
+        root.Children.Add(_pages);
+        _listPane = BuildListPane();
+        _pages.Children.Add(_listPane);
+        return root;
+    }
+
+    private Control BuildListPane()
+    {
+        var root = new DockPanel();
 
         var searchRow = new Grid
         {
@@ -182,41 +241,121 @@ public sealed class MainWindow : Window
     // Tabs
     // -----------------------------------------------------------------
 
-    private Button Tab(string label, Action onClick)
+    /// <summary>A tab key: raised, lit with an accent underline when chosen.</summary>
+    private DeckButton Tab(string label, Action onClick)
     {
-        var b = new Button
+        var b = new DeckButton
         {
-            Content = Tok.Text(label, Tok.T.Tab),
-            Padding = new Thickness(Tok.S.S16, Tok.S.S8),
-            CornerRadius = new CornerRadius(Tok.R.Control),
-            BorderThickness = new Thickness(Tok.W.Hairline),
-            Cursor = new Cursor(StandardCursorType.Hand),
+            Content = new Border
+            {
+                Height = 30,
+                CornerRadius = new CornerRadius(Tok.R.Panel),
+                BorderThickness = new Thickness(Tok.W.Hairline),
+                BorderBrush = Tok.Grad.Emboss,
+                ClipToBounds = true,
+                Child = new Grid
+                {
+                    Children =
+                    {
+                        new Border
+                        {
+                            Padding = new Thickness(Tok.S.S16, 0),
+                            Child = Centered(Tok.Text(label, Tok.T.Tab)),
+                        },
+                        Underline(),
+                    },
+                },
+            },
         };
         b.Click += (_, _) => onClick();
+        b.HoverChanged += _ => StyleTabs();
         return b;
     }
+
+    private static Control Centered(Control c)
+    {
+        c.VerticalAlignment = VerticalAlignment.Center;
+        return c;
+    }
+
+    private static Border Underline() => new()
+    {
+        Height = Tok.W.Medium,
+        Background = Tok.C.Accent,
+        VerticalAlignment = VerticalAlignment.Bottom,
+    };
 
     /// <summary>Switches to the dictionary tab (also the smoke test's entry point).</summary>
     public void ShowDictionary() => SwitchTo(dictionary: true);
 
     private void SwitchTo(bool dictionary)
     {
+        if (_showingSettings) SetSettingsShown(false);
         _showingDictionary = dictionary;
         _search.Watermark = dictionary ? "Search dictionary" : "Search transcriptions";
         Refresh();
     }
 
+    /// <summary>The gear: press to open Settings, press again to go back to
+    /// the page you came from (the Mac's toggle).</summary>
+    public void ToggleSettings() => SetSettingsShown(!_showingSettings);
+
+    /// <summary>Opens Settings, optionally with More settings folded open
+    /// (where an appearance change lands, and the screenshot tests).</summary>
+    public void ShowSettings(bool expandMore = false)
+    {
+        SetSettingsShown(true);
+        if (expandMore && _settingsView is { } v) v.MoreExpanded = true;
+    }
+
+    public bool IsShowingSettings => _showingSettings;
+
+    /// <summary>The Settings page, once it has been opened.</summary>
+    public SettingsView? SettingsPage => _settingsView;
+
+    private void SetSettingsShown(bool show)
+    {
+        if (show && _settingsView is null)
+        {
+            _settingsView = new SettingsView(_settings, _paths);
+            _pages.Children.Add(_settingsView);
+        }
+        if (!show) _settingsView?.CancelRecording();
+        _showingSettings = show;
+        _listPane.IsVisible = !show;
+        if (_settingsView is { } v) v.IsVisible = show;
+        if (show) StyleTabs();
+        else Refresh();
+    }
+
     private void StyleTabs()
     {
-        void Style(Button b, bool active)
+        void Style(DeckButton b, bool active)
         {
-            b.Background = active ? Tok.C.SurfaceRaised : Tok.C.Surface;
-            b.BorderBrush = active ? Tok.C.Accent : Tok.C.Hairline;
-            if (b.Content is TextBlock tb)
+            if (b.Content is not Border { Child: Grid g } face) return;
+            face.Background = active || b.IsPointerOver ? Tok.C.PanelFace : Brushes.Transparent;
+            if (g.Children[0] is Border { Child: TextBlock tb })
                 tb.Foreground = active ? Tok.C.Accent : Tok.C.TextSecondary;
+            g.Children[1].IsVisible = active;
         }
-        Style(_tabTranscriptions, !_showingDictionary);
-        Style(_tabDictionary, _showingDictionary);
+        Style(_tabTranscriptions, !_showingSettings && !_showingDictionary);
+        Style(_tabDictionary, !_showingSettings && _showingDictionary);
+        StyleGear();
+    }
+
+    /// <summary>The gear sinks into a lit well while Settings is open and pops
+    /// back out when pressed again.</summary>
+    private void StyleGear()
+    {
+        var open = _showingSettings;
+        var over = _gear.IsPointerOver;
+        _gearFace.BorderBrush = open ? Tok.Grad.EmbossInset : Tok.Grad.Emboss;
+        _gearFace.Background = open ? Tok.C.Field : over ? Tok.C.PanelFace : Brushes.Transparent;
+        // Pressed in: a hair lower than its neighbours.
+        _gearFace.RenderTransform = open ? new TranslateTransform(0, 1) : null;
+        _gearIcon.Fill = open || over ? Tok.C.Accent : Tok.C.TextSecondary;
+        _gearUnderline.IsVisible = open;
+        ToolTip.SetTip(_gear, open ? "Close Settings" : "Settings");
     }
 
     // -----------------------------------------------------------------
@@ -263,11 +402,19 @@ public sealed class MainWindow : Window
             if (entries.Count == 0)
                 _list.Children.Add(EmptyState(query.Length > 0
                     ? "Nothing matches that."
-                    : "Press Right-Ctrl + Y anywhere, talk, press it again."));
+                    : EmptyHint(_settings.Settings)));
 
             _count.Text = $"{entries.Count} {(entries.Count == 1 ? "RECORDING" : "RECORDINGS")}";
             SetFooter("Delete all", Tok.C.Danger);
         }
+    }
+
+    private static string EmptyHint(Settings s)
+    {
+        var name = s.EffectiveHotkey.DisplayName;
+        return HotkeyMachine.EffectiveMode(s.EffectiveHotkey, s.HotkeyMode) == HotkeyMode.Toggle
+            ? $"Press {name} anywhere, talk, press it again."
+            : $"Hold {name} anywhere, talk, let go.";
     }
 
     private void AddOverflowNote(int total)
@@ -461,17 +608,6 @@ public sealed class MainWindow : Window
         Reveal(_paths.DictionaryFile);
     }
 
-    /// <summary>
-    /// Cycles the appearance. Tokens are resolved when a control is built, so
-    /// the whole window is recreated rather than repainted — rebuilding the
-    /// layout in place would re-parent live controls and leave every child
-    /// brush on the old palette.
-    /// </summary>
-    private void ShowSettings() => AppearanceCycleRequested?.Invoke();
-
-    /// <summary>Raised when the appearance changed and the window must be recreated.</summary>
-    public event Action? AppearanceCycleRequested;
-
     private static void Reveal(string path)
     {
         try
@@ -492,6 +628,7 @@ public sealed class MainWindow : Window
     public void CloseForQuit()
     {
         _reallyClosing = true;
+        _settingsView?.Detach();
         _session.PhaseChanged -= _onPhase;
         _session.MicLevel -= _onLevel;
         _session.TranscriptAdded -= _onTranscript;
@@ -504,6 +641,7 @@ public sealed class MainWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
-        Refresh();
+        if (_showingSettings) StyleTabs();
+        else Refresh();
     }
 }
