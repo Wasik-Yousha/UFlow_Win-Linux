@@ -95,6 +95,9 @@ public sealed class SessionController : IDisposable
     /// <summary>The clean-up switches from Settings, read at each dictation.</summary>
     public Func<TextContext>? TextOptions { get; set; }
 
+    /// <summary>"Keep recordings on this computer": read once per dictation.</summary>
+    public Func<bool>? KeepRecordings { get; set; }
+
     public void AttachToHotkey(HotkeyService hotkey)
     {
         _hotkey = hotkey;
@@ -308,7 +311,7 @@ public sealed class SessionController : IDisposable
                     return;
                 }
 
-                Record(corrected, corrections, seconds);
+                Record(corrected, corrections, seconds, samples);
 
                 if (_sessionSource == DictationSource.Window)
                 {
@@ -464,13 +467,15 @@ public sealed class SessionController : IDisposable
         return entry;
     }
 
-    /// <summary>History records the text, never the audio.</summary>
-    private void Record(string text, IReadOnlyList<AppliedCorrection> corrections, double seconds)
+    /// <summary>History records the text, and the audio only when the user
+    /// chose to keep recordings.</summary>
+    private void Record(string text, IReadOnlyList<AppliedCorrection> corrections, double seconds, float[] samples)
     {
         try
         {
-            var entry = new TranscriptEntry(
-                DateTimeOffset.Now, text, corrections, _sessionSource, seconds);
+            var at = DateTimeOffset.Now;
+            var audio = KeepRecordings?.Invoke() == true ? _history.Recordings.Save(samples, at) : null;
+            var entry = new TranscriptEntry(at, text, corrections, _sessionSource, seconds, audio);
             _history.Add(entry);
             TranscriptAdded?.Invoke(entry);
         }

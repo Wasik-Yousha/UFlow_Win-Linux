@@ -48,6 +48,10 @@ public sealed record Settings
     /// (only the version number is fetched). On by default, like the Mac.</summary>
     public bool CheckForUpdates { get; init; } = true;
 
+    /// <summary>Keep each dictation's audio next to the history (off by
+    /// default, like the Mac). Stays on this computer.</summary>
+    public bool KeepRecordings { get; init; }
+
     /// <summary>Start UFlow when you log in (on by default, like the Mac).</summary>
     public bool OpenAtLogin { get; init; } = true;
 

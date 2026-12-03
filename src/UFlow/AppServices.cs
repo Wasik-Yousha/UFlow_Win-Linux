@@ -60,6 +60,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
             DropPadding = _settings.DropPadding,
             FormatForApp = _settings.FormatForApp,
         };
+        _session.KeepRecordings = () => _settings.KeepRecordings;
         _hotkey = new HotkeyService(PlatformServices.CreateKeyboardSource(),
             _settings.EffectiveHotkey, _settings.HotkeyMode);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);

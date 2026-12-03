@@ -374,7 +374,7 @@ public sealed class SettingsView : UserControl
         Row("Sounds", Switch("sounds", s.Sounds, on => _host.UpdateSettings(x => x with { Sounds = on }))),
         Row("Open at login", Switch("open-at-login", s.OpenAtLogin,
             on => _host.UpdateSettings(x => x with { OpenAtLogin = on }))),
-        Note("Everything runs on this computer. Nothing you say leaves it."));
+        Note("Ctrl+Alt+V pastes your last dictation again. Everything runs on this computer; nothing you say leaves it."));
 
     // -----------------------------------------------------------------
     // More settings
@@ -412,6 +412,10 @@ public sealed class SettingsView : UserControl
                 Margin = new Thickness(0, 0, 0, Tok.S.S8),
             };
             columns.Children.Add(Column(
+                Row("Leave out spoken padding", Switch("drop-padding", s.DropPadding,
+                    on => _host.UpdateSettings(x => x with { DropPadding = on }))),
+                Row("Format for the app I'm in", Switch("format-for-app", s.FormatForApp,
+                    on => _host.UpdateSettings(x => x with { FormatForApp = on }))),
                 Row("Appearance", Segments("appearance", s.Appearance,
                     [(Appearance.System, "Auto"), (Appearance.Light, "Light"), (Appearance.Dark, "Dark")],
                     a => _host.UpdateSettings(x => x with { Appearance = a }))),
@@ -424,9 +428,29 @@ public sealed class SettingsView : UserControl
                 OperatingSystem.IsLinux()
                     ? Note("Shift+Insert pastes in terminals as well as editors and browsers; Ctrl+V doesn't paste in most terminals.")
                     : null));
+            var recordings = new Recordings(System.IO.Path.Combine(_paths.Root, "recordings"));
             var right = Column(
-                Row("Dictionary file", TextButton("reveal-dictionary", "Reveal", Tok.C.Accent, bordered: true,
-                    () => RevealInFileManager(_paths.DictionaryFile))),
+                Row("Keep recordings on this computer", Switch("keep-recordings", s.KeepRecordings,
+                    on => _host.UpdateSettings(x => x with { KeepRecordings = on }))),
+                Row("Check for updates", Switch("check-for-updates", s.CheckForUpdates,
+                    on => _host.UpdateSettings(x => x with { CheckForUpdates = on }))),
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = Tok.S.S16,
+                    Margin = new Thickness(0, Tok.S.S4, 0, 0),
+                    Children =
+                    {
+                        TextButton("reveal-dictionary", "Dictionary file", Tok.C.Accent, bordered: true,
+                            () => RevealInFileManager(_paths.DictionaryFile)),
+                        TextButton("open-recordings", $"Recordings ({recordings.Count})", Tok.C.Accent, bordered: true,
+                            () =>
+                            {
+                                System.IO.Directory.CreateDirectory(recordings.Directory);
+                                RevealInFileManager(recordings.Directory);
+                            }),
+                    },
+                },
                 Note(VersionLine, Tok.C.TextTertiary));
             Grid.SetColumn(right, 1);
             columns.Children.Add(right);
@@ -458,11 +482,12 @@ public sealed class SettingsView : UserControl
 
     /// <summary>Shows the file in the OS file manager: selected in Explorer on
     /// Windows, its folder opened with xdg-open on Linux.</summary>
+    /// <summary>Shows a file in its folder, or opens a folder.</summary>
     private static void RevealInFileManager(string file)
     {
         try
         {
-            var dir = Path.GetDirectoryName(file)!;
+            var dir = Directory.Exists(file) ? file : Path.GetDirectoryName(file)!;
             Directory.CreateDirectory(dir);
             ProcessStartInfo psi;
             if (OperatingSystem.IsWindows())

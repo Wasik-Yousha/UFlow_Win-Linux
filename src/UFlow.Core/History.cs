@@ -21,8 +21,15 @@ public sealed record TranscriptEntry(
     string Text,
     IReadOnlyList<AppliedCorrection> Corrections,
     DictationSource Source,
-    double Seconds)
+    double Seconds,
+    string? AudioFile = null,
+    string? CorrectedText = null)
 {
+    /// <summary>What the history shows and copies: the user's own correction
+    /// ("Correct text…") when there is one, else the transcript.</summary>
+    [JsonIgnore]
+    public string DisplayText => CorrectedText ?? Text;
+
     [JsonIgnore]
     public bool WasCorrected => Corrections.Count > 0;
 
@@ -51,7 +58,14 @@ public sealed class HistoryStore
     private readonly object _gate = new();
     private List<TranscriptEntry>? _cache;
 
-    public HistoryStore(string path) => _path = path;
+    public HistoryStore(string path)
+    {
+        _path = path;
+        Recordings = new Recordings(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "recordings"));
+    }
+
+    /// <summary>The audio kept with entries ("Keep recordings").</summary>
+    public Recordings Recordings { get; }
 
     /// <summary>Newest first. A corrupt or partial file yields an empty history
     /// rather than taking the app down — the transcripts are not worth a crash.</summary>
@@ -82,7 +96,11 @@ public sealed class HistoryStore
         {
             var list = new List<TranscriptEntry>(All());
             list.Insert(0, entry);
-            if (list.Count > MaxEntries) list.RemoveRange(MaxEntries, list.Count - MaxEntries);
+            if (list.Count > MaxEntries)
+            {
+                foreach (var old in list.Skip(MaxEntries)) Recordings.Delete(old.AudioFile);
+                list.RemoveRange(MaxEntries, list.Count - MaxEntries);
+            }
             Write(list);
         }
     }
@@ -92,13 +110,38 @@ public sealed class HistoryStore
         lock (_gate)
         {
             var list = new List<TranscriptEntry>(All());
-            if (list.Remove(entry)) Write(list);
+            if (list.Remove(entry))
+            {
+                Recordings.Delete(entry.AudioFile);
+                Write(list);
+            }
+        }
+    }
+
+    /// <summary>"Correct text…": null, blank or the transcript itself clears it.
+    /// Returns the updated entry, or null if it is no longer in the history.</summary>
+    public TranscriptEntry? SetCorrection(TranscriptEntry entry, string? text)
+    {
+        lock (_gate)
+        {
+            var list = new List<TranscriptEntry>(All());
+            var i = list.IndexOf(entry);
+            if (i < 0) return null;
+            var t = text?.Trim();
+            var updated = entry with { CorrectedText = string.IsNullOrEmpty(t) || t == entry.Text ? null : t };
+            list[i] = updated;
+            Write(list);
+            return updated;
         }
     }
 
     public void Clear()
     {
-        lock (_gate) Write([]);
+        lock (_gate)
+        {
+            foreach (var e in All()) Recordings.Delete(e.AudioFile);
+            Write([]);
+        }
     }
 
     private void Write(List<TranscriptEntry> list)
