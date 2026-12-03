@@ -22,4 +22,10 @@
     <ProjectReference Include="..\..\src\UFlow\UFlow.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- tools/cleanup-eval from the Mac app (cases, recorded model outputs) and
+         python_reference.json, read by the Cleanup*Tests. -->
+    <None Include="CleanupEval\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
