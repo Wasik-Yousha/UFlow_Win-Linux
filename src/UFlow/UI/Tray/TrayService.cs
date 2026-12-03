@@ -24,6 +24,8 @@ public sealed class TrayService : IDisposable
     private StatusToast? _toast;
     private string? _lastShownError;
     private NativeMenuItem? _updateItem;
+
+    public event Action? VoiceNoteRequested;
     private Action? _installUpdate;
 
     /// <summary>A newer version is out: menu item + one notice, like the Mac.</summary>
@@ -56,6 +58,9 @@ public sealed class TrayService : IDisposable
         var open = new NativeMenuItem("Open UFlow");
         open.Click += (_, _) => _openWindow();
         menu.Items.Add(open);
+        var note = new NativeMenuItem("Transcribe Voice Note…");
+        note.Click += (_, _) => VoiceNoteRequested?.Invoke();
+        menu.Items.Add(note);
         var pasteLast = new NativeMenuItem("Paste Last Dictation (Ctrl+Alt+V)");
         pasteLast.Click += (_, _) => _ = _session.RepasteLastAsync();
         menu.Items.Add(pasteLast);

@@ -73,6 +73,53 @@ public sealed class AppServices : IDisposable
 
     public Updater Updater => _updater;
 
+    /// <summary>File picker for voice notes (tray menu, window button).</summary>
+    public async Task PickVoiceNotesAsync()
+    {
+        try
+        {
+            var files = await _hud.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Transcribe Voice Note",
+                AllowMultiple = true,
+                FileTypeFilter = new[]
+                {
+                    new Avalonia.Platform.Storage.FilePickerFileType("Audio")
+                    {
+                        Patterns = UFlow.Core.Audio.AudioFileDecoder.Extensions.Select(e => "*." + e).ToArray(),
+                    },
+                },
+            });
+            var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            if (paths.Count > 0) await TranscribeFilesAsync(paths);
+        }
+        catch (Exception ex) { Log.Warn("voicenote", $"picker failed: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>Voice notes → history + clipboard, with progress in a toast.
+    /// Also the window's drop target.</summary>
+    public async Task TranscribeFilesAsync(IReadOnlyList<string> paths)
+    {
+        var progress = new Progress<string>(m => _tray.ShowMessage(m));
+        string? last = null;
+        foreach (var path in paths)
+        {
+            try
+            {
+                var entry = await Task.Run(() => _session.TranscribeFileAsync(path, progress, _lifetimeCts.Token));
+                if (entry is not null) last = entry.Text;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("voicenote", $"failed: {ex.GetType().Name}");
+                _tray.ShowMessage($"Couldn't transcribe {Path.GetFileName(path)}: {ex.Message}");
+            }
+        }
+        if (last is null) return;
+        try { if (_hud.Clipboard is { } cb) await cb.SetTextAsync(last); } catch { }
+        _tray.ShowMessage("Transcribed. It's in Transcriptions and on the clipboard.");
+    }
+
     /// <summary>One-click update; quits once the new copy has been started.</summary>
     public void InstallUpdate() => _ = _updater.InstallAsync(Quit);
 
@@ -145,6 +192,7 @@ public sealed class AppServices : IDisposable
         }
         catch (Exception ex) { Log.Error("app", $"hud wiring failed (continuing): {ex.GetType().Name}"); }
 
+        _tray.VoiceNoteRequested += () => Dispatcher.UIThread.Post(async () => await PickVoiceNotesAsync());
         _updater.UpdateAvailable += v => _tray.ShowUpdate(v, InstallUpdate);
         _updater.Status += msg => _tray.ShowMessage(msg);
         _updater.SetEnabled(_settings.CheckForUpdates);
