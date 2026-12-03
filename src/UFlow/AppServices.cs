@@ -17,7 +17,7 @@ namespace UFlow;
 /// Kept as a plain class (no DI framework) on purpose — the dependency graph
 /// is small and explicit.
 /// </summary>
-public sealed class AppServices : IDisposable
+public sealed class AppServices : ISettingsHost, IDisposable
 {
     private readonly App _app;
     private readonly AppPaths _paths;
@@ -63,6 +63,7 @@ public sealed class AppServices : IDisposable
 
     public Settings Settings => _settings;
     public HotkeyService Hotkey => _hotkey;
+    HotkeyService? ISettingsHost.Hotkey => _hotkey;
 
     /// <summary>Saves a settings change and applies what it affects right away.</summary>
     public void UpdateSettings(Func<Settings, Settings> change)
@@ -138,14 +139,16 @@ public sealed class AppServices : IDisposable
     /// Opens the boombox window, creating it on first use. A tray agent must be
     /// able to run its whole life without one, so it is never built at startup.
     /// </summary>
-    public void ShowWindow() => Dispatcher.UIThread.Post(() =>
+    public void ShowWindow() => ShowWindow(null);
+
+    private void ShowWindow(Action<MainWindow>? prepare) => Dispatcher.UIThread.Post(() =>
     {
         try
         {
             if (_window is null)
             {
-                _window = new MainWindow(_session, _history, _dictionary, _paths);
-                _window.AppearanceCycleRequested += CycleAppearance;
+                _window = new MainWindow(_session, _history, _dictionary, _paths, this);
+                prepare?.Invoke(_window);
             }
             _window.Reveal();
         }
@@ -168,20 +171,26 @@ public sealed class AppServices : IDisposable
             _ => Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark,
         };
 
-    private void CycleAppearance()
-    {
-        UpdateSettings(s => s.NextAppearance());
-        Log.Info("app", $"appearance -> {_settings.Appearance}");
-    }
-
     private void RebuildWindow()
     {
-        // Recreate: token brushes are baked into controls at build time.
+        // Recreate: token brushes are baked into controls at build time. The
+        // change came from Settings → More settings, so the new window opens
+        // there, where the old one was and at its size.
         if (_window is null) return;
         var old = _window;
         _window = null;
-        old?.CloseForQuit();
-        ShowWindow();
+        var (position, width, height, visible) = (old.Position, old.Width, old.Height, old.IsVisible);
+        Log.Info("app", $"appearance -> {_settings.Appearance}");
+        old.CloseForQuit();
+        if (!visible) return; // built again, in the new palette, when next opened
+        ShowWindow(w =>
+        {
+            w.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
+            w.Position = position;
+            w.Width = width;
+            w.Height = height;
+            w.ShowSettings(expandMore: true);
+        });
     }
 
     /// <summary>

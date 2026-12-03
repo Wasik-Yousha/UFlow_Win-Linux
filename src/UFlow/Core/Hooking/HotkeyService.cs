@@ -19,6 +19,7 @@ public sealed class HotkeyService : IDisposable
         new UnboundedChannelOptions { SingleReader = true });
     private readonly Timer _poller;
     private bool _pollerOn;
+    private bool _chordHeld;
 
     public HotkeyService(IKeyboardSource source, HotkeyTrigger trigger, HotkeyMode mode)
     {
@@ -32,7 +33,9 @@ public sealed class HotkeyService : IDisposable
         _machine.HoldTimerRequested += gen =>
             _ = Task.Delay(HotkeyMachine.HoldDelay).ContinueWith(_ =>
             {
-                lock (_gate) { _machine.OnHoldTimer(gen); }
+                bool? held;
+                lock (_gate) { _machine.OnHoldTimer(gen); held = TakeHeldChange(); }
+                RaiseHeld(held);
             });
         _poller = new Timer(_ => Poll(), null, Timeout.Infinite, Timeout.Infinite);
         source.StartFailed += r => StartFailed?.Invoke(r);
@@ -42,6 +45,18 @@ public sealed class HotkeyService : IDisposable
     public ChannelReader<byte> Signals => _signals.Reader;
 
     public event Action<string>? StartFailed;
+
+    /// <summary>
+    /// True while UFlow sees the current shortcut held (from the first press of
+    /// a modifier-only hold, before the hold delay confirms it), false when it
+    /// is let go or turns out to be an ordinary shortcut such as Ctrl+C. Drives
+    /// the Settings → Test lamp. Raised on the key thread, outside the lock:
+    /// marshal to the UI thread.
+    /// </summary>
+    public event Action<bool>? ChordHeldChanged;
+
+    /// <summary>The last value <see cref="ChordHeldChanged"/> reported.</summary>
+    public bool ChordHeld { get { lock (_gate) return _chordHeld; } }
 
     /// <summary>Raised on the key thread for every key while a recording of
     /// a new shortcut is in progress (Settings → Record a shortcut).</summary>
@@ -55,7 +70,9 @@ public sealed class HotkeyService : IDisposable
 
     public void SetTrigger(HotkeyTrigger trigger, HotkeyMode mode)
     {
-        lock (_gate) { _machine.SetTrigger(trigger, mode); }
+        bool? held;
+        lock (_gate) { _machine.SetTrigger(trigger, mode); held = TakeHeldChange(); }
+        RaiseHeld(held);
         Log.Info("hotkey", $"trigger={trigger.DisplayName} mode={HotkeyMachine.EffectiveMode(trigger, mode)}");
     }
 
@@ -63,11 +80,14 @@ public sealed class HotkeyService : IDisposable
     /// machine until it is cleared with null.</summary>
     public void SetRecorder(Func<UKey, bool, HookAction>? recorder)
     {
+        bool? held;
         lock (_gate)
         {
             _recorder = recorder;
             _machine.Reset();
+            held = TakeHeldChange();
         }
+        RaiseHeld(held);
     }
 
     /// <summary>Waits (bounded) until the chord's keys are let go, so a paste
@@ -85,22 +105,46 @@ public sealed class HotkeyService : IDisposable
     /// <summary>A session ended: forget held keys in case a release was lost.</summary>
     public void ResetChord()
     {
+        bool? held;
         lock (_gate)
         {
             if (!_machine.IsActive && !_machine.IsHoldPending) return;
             // Keys genuinely still down will re-arm on their next press.
             var up = _source.PhysicallyUp(_machine.BelievedDown());
             if (up is not null) _machine.ReconcileReleased(up);
+            held = TakeHeldChange();
         }
+        RaiseHeld(held);
     }
 
     private HookAction OnKey(UKey key, bool down, bool injected)
     {
+        HookAction action;
+        bool? held;
         lock (_gate)
         {
             if (_recorder is { } r && !injected) return r(key, down);
-            return _machine.OnKey(key, down, injected);
+            action = _machine.OnKey(key, down, injected);
+            held = TakeHeldChange();
         }
+        RaiseHeld(held);
+        return action;
+    }
+
+    /// <summary>Called with <see cref="_gate"/> held after anything that can
+    /// move the machine: the new held state if it changed, else null.</summary>
+    private bool? TakeHeldChange()
+    {
+        var now = _machine.IsActive || _machine.IsHoldPending;
+        if (now == _chordHeld) return null;
+        _chordHeld = now;
+        return now;
+    }
+
+    private void RaiseHeld(bool? held)
+    {
+        if (held is not { } h) return;
+        try { ChordHeldChanged?.Invoke(h); } catch { /* a lamp must never break key handling */ }
     }
 
     private void UpdatePoller()
@@ -120,6 +164,7 @@ public sealed class HotkeyService : IDisposable
     /// </summary>
     private void Poll()
     {
+        bool? held = null;
         try
         {
             lock (_gate)
@@ -132,10 +177,12 @@ public sealed class HotkeyService : IDisposable
                 {
                     Log.Info("hotkey", $"recovered {up.Count} missed key release(s)");
                     _machine.ReconcileReleased(up);
+                    held = TakeHeldChange();
                 }
             }
         }
         catch (Exception ex) { Log.Warn("hotkey", $"poll failed: {ex.GetType().Name}"); }
+        RaiseHeld(held);
     }
 
     public void Dispose()
