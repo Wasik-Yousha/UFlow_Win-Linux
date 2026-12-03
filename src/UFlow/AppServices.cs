@@ -2,6 +2,7 @@ using System.Threading;
 using Avalonia.Threading;
 using UFlow.Core;
 using UFlow.Core.Hooking;
+using UFlow.Core.Injection;
 using UFlow.Core.Speech;
 using UFlow.Platform;
 using UFlow.UI;
@@ -24,8 +25,7 @@ public sealed class AppServices : IDisposable
     private readonly HistoryStore _history;
     private Settings _settings;
     private readonly SessionController _session;
-    private readonly TriggerStateMachine _machine; // Right-Ctrl + Y
-    private readonly KeyboardHook _hook;
+    private readonly HotkeyService _hotkey;
     private readonly TrayService _tray;
     private readonly HudWindow _hud;
     private MainWindow? _window; // built lazily: the agent must run windowless
@@ -44,16 +44,43 @@ public sealed class AppServices : IDisposable
         _history = new HistoryStore(_paths.HistoryFile);
         _settings = Settings.Load(_paths.SettingsFile);
         ApplyAppearance();
-        _session = new SessionController(_engine, _dictionary, _history);
-        _machine = new TriggerStateMachine(mode: _settings.HotkeyMode);
-        _hook = new KeyboardHook(_machine);
-        _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
         _hud = new HudWindow(); // created hidden; shown only for hotkey sessions
+        var injector = PlatformServices.CreateInjector(
+            clipboard: () => _hud.Clipboard, // any TopLevel's clipboard is the system one
+            pasteKeys: () => _settings.PasteKeys);
+        _session = new SessionController(_engine, _dictionary, _history,
+            PlatformServices.CreateAudioCapture(), injector);
+        _hotkey = new HotkeyService(PlatformServices.CreateKeyboardSource(),
+            _settings.EffectiveHotkey, _settings.HotkeyMode);
+        _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
 
         Instance = instance;
     }
 
     public SingleInstance Instance { get; }
+
+    public Settings Settings => _settings;
+    public HotkeyService Hotkey => _hotkey;
+
+    /// <summary>Saves a settings change and applies what it affects right away.</summary>
+    public void UpdateSettings(Func<Settings, Settings> change)
+    {
+        var old = _settings;
+        _settings = change(_settings);
+        _settings.Save(_paths.SettingsFile);
+        if (!Equals(old.EffectiveHotkey, _settings.EffectiveHotkey) || old.HotkeyMode != _settings.HotkeyMode)
+            _hotkey.SetTrigger(_settings.EffectiveHotkey, _settings.HotkeyMode);
+        if (old.OpenAtLogin != _settings.OpenAtLogin)
+            LoginItem.Set(_settings.OpenAtLogin);
+        if (old.Appearance != _settings.Appearance)
+        {
+            ApplyAppearance();
+            RebuildWindow();
+        }
+        SettingsChanged?.Invoke(_settings);
+    }
+
+    public event Action<Settings>? SettingsChanged;
 
     /// <summary>Call once on the UI thread after the framework is ready.</summary>
     public void Start()
@@ -67,11 +94,11 @@ public sealed class AppServices : IDisposable
             _tray.ShowAlreadyRunningNotice();
         Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
 
-        _session.AttachToHook(_hook);
-        _hook.StartFailed += reason => Dispatcher.UIThread.Post(() =>
+        _session.AttachToHotkey(_hotkey);
+        _hotkey.StartFailed += reason => Dispatcher.UIThread.Post(() =>
             _session.ReportHookFailure(reason));
-        _hook.Start();
-        Log.Info("app", "agent started; chord=RightCtrl+Y (toggle)");
+        _hotkey.Start();
+        Log.Info("app", $"agent started on {PlatformServices.Describe()}; hotkey={_hotkey.Trigger.DisplayName} ({_hotkey.Mode})");
 
         // Manual launch? Confirm life to the user (autostart stays silent).
         var isAutostart = App.StartupArgs.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
@@ -140,12 +167,14 @@ public sealed class AppServices : IDisposable
 
     private void CycleAppearance()
     {
-        _settings = _settings.NextAppearance();
-        _settings.Save(_paths.SettingsFile);
-        ApplyAppearance();
+        UpdateSettings(s => s.NextAppearance());
         Log.Info("app", $"appearance -> {_settings.Appearance}");
+    }
 
+    private void RebuildWindow()
+    {
         // Recreate: token brushes are baked into controls at build time.
+        if (_window is null) return;
         var old = _window;
         _window = null;
         old?.CloseForQuit();
@@ -188,7 +217,7 @@ public sealed class AppServices : IDisposable
         try
         {
             _lifetimeCts.Cancel();
-            _hook.Dispose();
+            _hotkey.Dispose();
             _session.Dispose();
             _engine.Dispose();
             _tray.Dispose();

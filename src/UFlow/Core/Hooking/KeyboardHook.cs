@@ -1,50 +1,49 @@
 using System.Runtime.InteropServices;
-using System.Threading.Channels;
 using UFlow.Core;
+using UFlow.Platform;
 using UFlow.Win32;
 
 namespace UFlow.Core.Hooking;
 
 /// <summary>
-/// WH_KEYBOARD_LL hook on its own message-pump thread.
+/// WH_KEYBOARD_LL hook on its own message-pump thread (Windows key source).
 ///
-/// Hard rules from the contract, enforced here:
-///  - The hook callback NEVER blocks. It does O(1) state-machine work only and
-///    posts session requests onto a channel; all real work happens elsewhere.
-///  - Only the chord's Y keyDown is ever consumed; every other key — including
-///    all injected input — passes through untouched.
+/// The hook callback NEVER blocks: it maps the key and asks the hotkey
+/// machine, which does O(1) work. Only what the machine says to consume is
+/// swallowed; everything else — including all injected input — passes through.
 /// </summary>
-public sealed class KeyboardHook : IDisposable
+public sealed class KeyboardHook : IKeyboardSource
 {
-    private readonly TriggerStateMachine _machine;
-    private readonly Channel<byte> _toggles; // payload is a TriggerSignal
+    private Func<UKey, bool, bool, HookAction>? _onKey;
     private Thread? _thread;
     private uint _pumpThreadId;
     private IntPtr _hook = IntPtr.Zero;
     private NativeMethods.LowLevelKeyboardProc? _proc; // rooted for the hook's lifetime
     private bool _started;
 
-    /// <summary>One TriggerSignal per chord event, delivered off the hook thread.</summary>
-    public ChannelReader<byte> ToggleReader => _toggles.Reader;
-
-    /// <summary>Raised when the hook could not be installed; the agent stays
-    /// alive and surfaces the reason instead of crashing.</summary>
     public event Action<string>? StartFailed;
 
-    public KeyboardHook(TriggerStateMachine machine)
+    public bool CanSwallow => true;
+
+    public void Start(Func<UKey, bool, bool, HookAction> onKey)
     {
-        _machine = machine;
-        _toggles = Channel.CreateUnbounded<byte>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = true,
-        });
-        machine.ToggleRequested += () => _toggles.Writer.TryWrite((byte)TriggerSignal.Toggle);
-        machine.HoldStarted += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStart);
-        machine.HoldStopped += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStop);
+        _onKey = onKey;
+        Start();
     }
 
-    public void Start()
+    public IReadOnlyCollection<UKey>? PhysicallyUp(IReadOnlyCollection<UKey> keys)
+    {
+        var up = new List<UKey>();
+        foreach (var k in keys)
+        {
+            var vk = VirtualKeys.FromUKey(k);
+            if (vk == 0) continue;
+            if ((NativeMethods.GetAsyncKeyState(vk) & 0x8000) == 0) up.Add(k);
+        }
+        return up;
+    }
+
+    private void Start()
     {
         if (_started) return;
         _started = true;
@@ -108,21 +107,10 @@ public sealed class KeyboardHook : IDisposable
                 bool injected = (s.Flags & NativeMethods.LlkhfInjected) != 0;
                 int vk = unchecked((int)s.VkCode);
 
-                // Heal stale modifier memory before a trigger event acts on it:
-                // if events were missed (hook timeout, secure desktop), the
-                // physical truth wins. Only consulted on trigger-key events,
-                // so the hot path stays cheap. GetAsyncKeyState reads physical
-                // state and is microseconds-fast; safe inside a LL hook.
-                if (!injected && vk == TriggerStateMachine.VkY && isDown &&
-                    !_machine.IsModifier(vk))
-                {
-                    var modVk = _machine.ModifierVirtualKey;
-                    var physDown = (NativeMethods.GetAsyncKeyState(modVk) & 0x8000) != 0;
-                    if (physDown != _machine.ModifierDown)
-                        _machine.ResyncModifier(physDown);
-                }
-
-                var action = _machine.OnKey(vk, isDown, injected);
+                var key = VirtualKeys.ToUKey(vk, (s.Flags & NativeMethods.LlkhfExtended) != 0);
+                var action = key == UKey.None || _onKey is null
+                    ? HookAction.PassThrough
+                    : _onKey(key, isDown, injected);
                 if (action == HookAction.Consume)
                     return new IntPtr(1); // swallowed: no other app ever sees it
             }

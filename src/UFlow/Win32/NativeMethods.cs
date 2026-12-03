@@ -15,6 +15,7 @@ internal static partial class NativeMethods
     internal const int WmSysKeyDown = 0x0104;
     internal const int WmSysKeyUp = 0x0105;
     internal const uint LlkhfInjected = 0x10;
+    internal const uint LlkhfExtended = 0x01;
     internal const int WmQuit = 0x0012;
     internal const int VkControl = 0x11;
     internal const int VkV = 0x56;

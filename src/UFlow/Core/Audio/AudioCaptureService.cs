@@ -16,7 +16,7 @@ public sealed class MicUnavailableException : Exception
 /// the model. Start() is near-instant (the contract's <150 ms bar): the mic
 /// opens immediately; all model work waits until stop.
 /// </summary>
-public sealed class AudioCaptureService : IDisposable
+public sealed class AudioCaptureService : IAudioCapture
 {
     private const int TargetSampleRate = 16000;
 

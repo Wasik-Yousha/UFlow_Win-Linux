@@ -5,6 +5,7 @@
        sherpa-onnx, so the project cross-compiles from any OS. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- WinExe is a no-op off Windows: the same project builds the Linux binary. -->
     <TargetFramework>net8.0</TargetFramework>
     <!-- The RID belongs on the publish command (scripts/build-windows.ps1 and
          .github/workflows/release.yml both pass -r win-x64). Pinning it here
@@ -12,6 +13,7 @@
          so the UI could not be smoke-tested at all. -->
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
     <RootNamespace>UFlow</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>UFlow</AssemblyName>
     <Version>0.4.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -32,6 +34,7 @@
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.5" />
     <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="1.13.5" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-x64" Version="1.13.5" />
   </ItemGroup>
 
   <ItemGroup>

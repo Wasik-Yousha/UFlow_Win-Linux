@@ -44,8 +44,11 @@ internal static class Program
                 // Captured as well as printed: the log is the artifact users
                 // are asked to send, so the report has to survive in it.
                 var report = new StringWriter();
-                var winOk = WindowsDiagnostics.Run(report);
-                report.WriteLine(winOk ? "Windows diagnostics: OK" : "Windows diagnostics: problems found");
+                var winOk = OperatingSystem.IsWindows()
+                    ? WindowsDiagnostics.Run(report)
+                    : LinuxDiagnostics.Run(report);
+                var os = OperatingSystem.IsWindows() ? "Windows" : "Linux";
+                report.WriteLine(winOk ? $"{os} diagnostics: OK" : $"{os} diagnostics: problems found");
                 Console.WriteLine(report.ToString());
                 Log.Info("selfcheck", "\n" + report);
                 return coreOk && winOk ? 0 : 1;
@@ -59,10 +62,9 @@ internal static class Program
             App.StartupArgs = args;
             Log.Info("app", "single-instance acquired");
 
-            // Contract: runs at login silently. Dev escape hatch via env var.
-            if (OperatingSystem.IsWindows())
-                LoginItem.EnsureEnabledForThisInstall();
-            Log.Info("app", "login item ensured");
+            // Open at login follows the setting (on by default, like the Mac).
+            LoginItem.Apply(Settings.Load(AppPaths.CreateDefault().SettingsFile).OpenAtLogin);
+            Log.Info("app", "login item applied");
 
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
@@ -105,6 +107,11 @@ internal static class Program
         // force-kills the app — exactly what v0.3.2 did.
         if (Interlocked.Exchange(ref _fatalShown, 1) != 0) return;
 
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine($"UFlow: {headline}: {ex?.GetType().Name}: {ex?.Message}\nLog: {LogPath}");
+            return;
+        }
         FatalErrorDialog.Show(headline,
             $"{ex?.GetType().Name ?? "Error"}: {ex?.Message}\n\n" +
             $"Windows: {Environment.OSVersion.VersionString}\n\n" +
@@ -122,6 +129,13 @@ internal static class Program
             .With(new Win32PlatformOptions
             {
                 RenderingMode = new[] { Win32RenderingMode.Software },
+            })
+            .With(new X11PlatformOptions
+            {
+                RenderingMode = new[] { X11RenderingMode.Software },
+                // Tray via StatusNotifierItem (GNOME's AppIndicator extension, KDE).
+                UseDBusMenu = true,
+                WmClass = "uflow",
             })
             .LogToTrace();
 }

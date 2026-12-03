@@ -23,8 +23,12 @@ public enum PasteResult
 ///    the transcript stays on the clipboard as a safety net.
 ///  - Elevated target windows are detected and skipped silently.
 /// </summary>
-public sealed class ClipboardPaster
+public sealed class ClipboardPaster : ITextInjector
 {
+    public string? Unavailable => null;
+
+    public nint CaptureTarget() => NativeMethods.GetForegroundWindow();
+
     private static readonly TimeSpan SettleBeforePaste = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan SettleAfterPaste = TimeSpan.FromMilliseconds(180);
 

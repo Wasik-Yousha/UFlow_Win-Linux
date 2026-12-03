@@ -6,6 +6,9 @@ namespace UFlow.Core;
 /// <summary>Light and dark are switchable independently of the Windows app theme.</summary>
 public enum Appearance { System, Light, Dark }
 
+/// <summary>Which keystroke delivers a paste on Linux.</summary>
+public enum PasteKeys { ShiftInsert, CtrlV, CtrlShiftV }
+
 /// <summary>
 /// User settings, as plain JSON next to the dictionary and history. Small and
 /// hand-editable on purpose; there is nothing here worth a schema.
@@ -14,11 +17,27 @@ public sealed record Settings
 {
     public Appearance Appearance { get; init; } = Appearance.System;
 
-    /// <summary>Toggle (default, matches the documented Right-Ctrl+Y behaviour)
-    /// or Hold (record only while the chord is physically held). Hand-edit
-    /// this file to switch — same philosophy as the dictionary being a plain
-    /// text file.</summary>
-    public HotkeyMode HotkeyMode { get; init; } = HotkeyMode.Toggle;
+    /// <summary>The push-to-talk keys. Default: hold Right Ctrl, the PC twin
+    /// of the Mac's "hold Fn". Null in files written before 0.5 (they get the
+    /// default, and hold mode).</summary>
+    public HotkeyTrigger? Hotkey { get; init; }
+
+    /// <summary>Hold (default, like the Mac) or Toggle (only with a key).</summary>
+    public HotkeyMode HotkeyMode { get; init; } = HotkeyMode.Hold;
+
+    [JsonIgnore]
+    public HotkeyTrigger EffectiveHotkey => Hotkey ?? HotkeyTrigger.Default;
+
+    /// <summary>Synthesized key clicks on record/stop and in the window.</summary>
+    public bool Sounds { get; init; } = true;
+
+    /// <summary>Linux only: the keys pressed to paste. Shift+Insert pastes in
+    /// terminals as well as editors and browsers; Ctrl+V does not paste in
+    /// most terminals.</summary>
+    public PasteKeys PasteKeys { get; init; } = PasteKeys.ShiftInsert;
+
+    /// <summary>Start UFlow when you log in (on by default, like the Mac).</summary>
+    public bool OpenAtLogin { get; init; } = true;
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -30,9 +49,12 @@ public sealed record Settings
     {
         try
         {
-            return File.Exists(path)
-                ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json) ?? new Settings()
-                : new Settings();
+            if (!File.Exists(path)) return new Settings();
+            var text = File.ReadAllText(path);
+            var s = JsonSerializer.Deserialize<Settings>(text, Json) ?? new Settings();
+            // Files from before 0.5 carry the old Right-Ctrl+Y toggle mode but
+            // no Hotkey: they move to the new default, which is hold.
+            return s.Hotkey is null ? s with { HotkeyMode = HotkeyMode.Hold } : s;
         }
         catch (Exception ex)
         {

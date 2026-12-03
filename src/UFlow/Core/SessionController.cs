@@ -3,7 +3,6 @@ using UFlow.Core.Audio;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
-using UFlow.Win32;
 
 namespace UFlow.Core;
 
@@ -39,8 +38,9 @@ public sealed record AgentStatus(
 /// </summary>
 public sealed class SessionController : IDisposable
 {
-    private readonly AudioCaptureService _audio = new();
-    private readonly ClipboardPaster _paster = new();
+    private readonly IAudioCapture _audio;
+    private readonly ITextInjector? _paster;
+    private HotkeyService? _hotkey;
     private readonly ParakeetEngine _engine;
     private readonly DictionaryService _dictionary;
     private readonly HistoryStore _history;
@@ -49,7 +49,11 @@ public sealed class SessionController : IDisposable
 
     private readonly object _stateLock = new();
     private DictationPhase _phase = DictationPhase.Idle;
-    private IntPtr _foregroundAtStart;
+    private nint _foregroundAtStart;
+    /// <summary>The mic was opened on a hold's down edge, before the hold was
+    /// confirmed; a tap or shortcut drops it again.</summary>
+    private bool _armed;
+    private DateTimeOffset _armedAt;
     private Task _inFlight = Task.CompletedTask;
     private string? _lastError;
     private int _downloadPercent;
@@ -70,8 +74,11 @@ public sealed class SessionController : IDisposable
     /// <summary>A finished dictation landed in history; the window refreshes on it.</summary>
     public event Action<TranscriptEntry>? TranscriptAdded;
 
-    public SessionController(ParakeetEngine engine, DictionaryService dictionary, HistoryStore history)
+    public SessionController(ParakeetEngine engine, DictionaryService dictionary, HistoryStore history,
+        IAudioCapture? audio = null, ITextInjector? injector = null)
     {
+        _audio = audio ?? Platform.PlatformServices.CreateAudioCapture();
+        _paster = injector;
         _engine = engine;
         _dictionary = dictionary;
         _history = history;
@@ -84,7 +91,11 @@ public sealed class SessionController : IDisposable
         StartToggleLoop(_toggles.Reader); // window's own RECORD/STOP keys
     }
 
-    public void AttachToHook(KeyboardHook hook) => StartToggleLoop(hook.ToggleReader);
+    public void AttachToHotkey(HotkeyService hotkey)
+    {
+        _hotkey = hotkey;
+        StartToggleLoop(hotkey.Signals);
+    }
 
     private void StartToggleLoop(ChannelReader<byte> reader)
     {
@@ -98,7 +109,7 @@ public sealed class SessionController : IDisposable
                     // window route through: an unhandled exception here would
                     // otherwise kill the loop permanently, silently deafening
                     // the app to every future toggle until restart.
-                    try { HandleSignal((TriggerSignal)signal); }
+                    try { HandleSignal((HotkeySignal)signal); }
                     catch (Exception ex)
                     {
                         Log.Error("session", $"toggle handling failed: {ex.GetType().Name}");
@@ -117,7 +128,7 @@ public sealed class SessionController : IDisposable
     public void ToggleNow(DictationSource source = DictationSource.Window)
     {
         _pendingSource = source;
-        _toggles.Writer.TryWrite((byte)TriggerSignal.Toggle);
+        _toggles.Writer.TryWrite((byte)HotkeySignal.Toggle);
     }
 
     private DictationSource _pendingSource = DictationSource.Hotkey;
@@ -126,29 +137,51 @@ public sealed class SessionController : IDisposable
     /// <summary>Keyboard hook could not start: surface it, keep the agent alive.</summary>
     public void ReportHookFailure(string reason)
     {
-        SetError($"Keyboard hook could not start: {reason} Dictation is disabled until UFlow is restarted.");
+        SetError(reason);
     }
 
-    private void HandleSignal(TriggerSignal signal)
+    private void HandleSignal(HotkeySignal signal)
     {
         lock (_stateLock)
         {
             switch (signal)
             {
-                case TriggerSignal.HoldStart:
-                    // Hold mode's down-edge: only ever starts. A stray start
-                    // while already recording/transcribing is a no-op, never
-                    // a stop — that asymmetry is the whole point of "hold".
+                case HotkeySignal.Arm:
+                    // Modifiers went down; the hold isn't confirmed yet. Open
+                    // the mic now so the first word isn't lost to the delay.
+                    if (_phase == DictationPhase.Idle && !_armed)
+                    {
+                        _foregroundAtStart = _paster?.CaptureTarget() ?? 0;
+                        try
+                        {
+                            _audio.Start();
+                            _armed = true;
+                            _armedAt = DateTimeOffset.UtcNow;
+                        }
+                        catch (MicUnavailableException) { /* Start reports it properly */ }
+                    }
+                    return;
+
+                case HotkeySignal.Disarm:
+                    // A tap or a shortcut (Ctrl+C): drop the audio, touch nothing.
+                    if (_armed && _phase == DictationPhase.Idle)
+                    {
+                        _armed = false;
+                        try { _audio.Stop(); } catch { }
+                    }
+                    return;
+
+                case HotkeySignal.Start:
+                    // Hold's down edge: only ever starts.
                     if (_phase == DictationPhase.Idle)
                     {
-                        _sessionSource = _pendingSource;
-                        _pendingSource = DictationSource.Hotkey;
+                        _sessionSource = DictationSource.Hotkey;
                         BeginRecording();
                     }
                     break;
 
-                case TriggerSignal.HoldStop:
-                    // Hold mode's up-edge: only ever stops.
+                case HotkeySignal.Stop:
+                    // Hold's up edge: only ever stops.
                     if (_phase == DictationPhase.Recording)
                         BeginStopAndTranscribe();
                     break;
@@ -158,7 +191,7 @@ public sealed class SessionController : IDisposable
                     {
                         case DictationPhase.Idle:
                             _sessionSource = _pendingSource;
-                            _pendingSource = DictationSource.Hotkey; // hook pings carry no source
+                            _pendingSource = DictationSource.Hotkey; // hotkey pings carry no source
                             BeginRecording();
                             break;
 
@@ -167,8 +200,6 @@ public sealed class SessionController : IDisposable
                             break;
 
                         case DictationPhase.Transcribing:
-                            // A tap during decode is ignored: no corruption, no queue of
-                            // stale sessions. Logged as an event only.
                             Log.Info("session", "toggle ignored while transcribing");
                             break;
                     }
@@ -180,8 +211,19 @@ public sealed class SessionController : IDisposable
 
     private void BeginRecording()
     {
+        if (_armed)
+        {
+            // The mic has been open since the keys went down.
+            _armed = false;
+            _phase = DictationPhase.Recording;
+            RecordingStartedAt = _armedAt;
+            Log.Info("session", "recording (armed)");
+            RaisePhase(DictationPhase.Recording);
+            return;
+        }
+
         // Snapshot where the words should land BEFORE anything else.
-        _foregroundAtStart = NativeMethods.GetForegroundWindow();
+        _foregroundAtStart = _paster?.CaptureTarget() ?? 0;
         try
         {
             _audio.Start(); // instant; model work waits until stop
@@ -190,10 +232,10 @@ public sealed class SessionController : IDisposable
             Log.Info("session", "recording");
             RaisePhase(DictationPhase.Recording);
         }
-        catch (MicUnavailableException)
+        catch (MicUnavailableException m)
         {
             _phase = DictationPhase.Idle;
-            SetError("No microphone found. Plug one in or pick it in Windows sound settings.");
+            SetError(m.Message);
         }
     }
 
@@ -249,9 +291,21 @@ public sealed class SessionController : IDisposable
                     return;
                 }
 
+                if (_paster is null)
+                {
+                    SetError(null);
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
+                // Never paste while the chord's Ctrl/Alt is still down: the
+                // app would see Ctrl+Shift+Insert or Alt+V instead.
+                if (_hotkey is not null)
+                    await _hotkey.WaitForChordReleaseAsync(TimeSpan.FromSeconds(1));
                 var result = _paster.Paste(corrected, _foregroundAtStart);
+                if (result == PasteResult.Failed && _paster.Unavailable is { } why)
+                    SetError($"Couldn't type the text ({why}). It's on the clipboard: paste it with Ctrl+V.");
                 Log.Info("session", $"paste result={result}");
-                SetError(null);
+                if (result != PasteResult.Failed) SetError(null);
                 Finish(DictationPhase.Idle);
             }
             catch (OperationCanceledException)
@@ -295,6 +349,7 @@ public sealed class SessionController : IDisposable
 
     private void Finish(DictationPhase phase)
     {
+        _hotkey?.ResetChord();
         lock (_stateLock)
         {
             _phase = phase;
