@@ -83,7 +83,7 @@ internal static class Program
 
             var instance = args.Contains("--after-update")
                 ? SingleInstance.AcquireAfterUpdate(TimeSpan.FromSeconds(10))
-                : SingleInstance.AcquireOrSignal();
+                : SingleInstance.AcquireOrSignal(AudioArgs(args));
             Platform.Updater.CleanUpAfterUpdate();
             if (!instance.IsPrimary)
                 return 0; // second launch already signaled the primary
@@ -94,6 +94,7 @@ internal static class Program
 
             // Open at login follows the setting (on by default, like the Mac).
             LoginItem.Apply(Settings.Load(AppPaths.CreateDefault().SettingsFile).OpenAtLogin);
+            OpenWith.Register();
             Log.Info("app", "login item applied");
 
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
@@ -148,6 +149,16 @@ internal static class Program
             $"{frames}\n\n" +
             $"Please send this screenshot and the file:\n{LogPath}");
     }
+
+    /// <summary>Audio files UFlow was opened with ("Open with UFlow" on a
+    /// voice note, or a file dropped on the program): full paths.</summary>
+    public static IReadOnlyList<string> AudioArgs(IEnumerable<string> args) => args
+        .Where(a => !a.StartsWith("--"))
+        .Select(a => a.StartsWith("file://") ? new Uri(a).LocalPath : a)
+        .Where(UFlow.Core.Audio.AudioFileDecoder.IsAudioFile)
+        .Select(Path.GetFullPath)
+        .Where(File.Exists)
+        .ToList();
 
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()

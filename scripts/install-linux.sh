@@ -66,11 +66,12 @@ cat > "$DESKTOP_DIR/uflow.desktop" <<DESKTOP
 Type=Application
 Name=UFlow
 Comment=Dictation that types where your cursor is
-Exec="$APP_DIR/UFlow"
+Exec="$APP_DIR/UFlow" %F
 Icon=uflow
 Terminal=false
 Categories=Utility;Accessibility;
 StartupWMClass=uflow
+MimeType=audio/ogg;audio/opus;audio/x-opus+ogg;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/flac;audio/x-flac;audio/webm;audio/amr;audio/3gpp;audio/x-ms-wma;audio/x-aiff;
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 

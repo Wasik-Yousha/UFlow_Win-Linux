@@ -159,7 +159,11 @@ public sealed class AppServices : ISettingsHost, IDisposable
 
         if (!Instance.IsPrimary)
             _tray.ShowAlreadyRunningNotice();
-        Instance.WatchShowRequests(() => _tray.ShowAlreadyRunningNotice());
+        Instance.WatchShowRequests(files =>
+        {
+            if (files.Count > 0) Dispatcher.UIThread.Post(async () => await TranscribeFilesAsync(files));
+            else _tray.ShowAlreadyRunningNotice();
+        });
 
         _session.AttachToHotkey(_hotkey);
         _hotkey.StartFailed += reason => Dispatcher.UIThread.Post(() =>
@@ -169,7 +173,10 @@ public sealed class AppServices : ISettingsHost, IDisposable
 
         // Manual launch? Confirm life to the user (autostart stays silent).
         var isAutostart = App.StartupArgs.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
-        if (!isAutostart)
+        var opened = Program.AudioArgs(App.StartupArgs);
+        if (opened.Count > 0)
+            Dispatcher.UIThread.Post(async () => await TranscribeFilesAsync(opened));
+        else if (!isAutostart)
             _tray.ShowWelcome();
 
         // HUD follows session phases; mic levels marshal to the UI thread.
