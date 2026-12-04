@@ -35,6 +35,29 @@
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.5" />
     <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="1.13.5" />
     <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-x64" Version="1.13.5" />
+    <!-- On-device clean-up (Gemma 4 through llama.cpp). LLamaSharp 0.30 pins
+         llama.cpp 815a2a59, which has the gemma4 architecture. Its net8 build
+         is the netstandard2.0 one, whose own native loader is compiled out:
+         LlamaRuntime picks the AVX variant and resolves the natives itself. -->
+    <PackageReference Include="LLamaSharp" Version="0.30.0" />
+    <!-- Natives only, and only for the two platforms UFlow ships (the package's
+         own build props would copy every OS and arch into bin/). -->
+    <PackageReference Include="LLamaSharp.Backend.Cpu" Version="0.30.0" ExcludeAssets="build" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!-- runtimes/<rid>/native/<avx|avx2|avx512|noavx>/ next to the app; inside a
+       single-file publish they are bundled and extracted with the other natives
+       (IncludeNativeLibrariesForSelfExtract). The multimodal library is left out. -->
+  <PropertyGroup>
+    <_LlamaRuntimes>$(PkgLLamaSharp_Backend_Cpu)/LLamaSharpRuntimes</_LlamaRuntimes>
+    <_LlamaLinux Condition="'$(RuntimeIdentifier)' == 'linux-x64' or ('$(RuntimeIdentifier)' == '' and !$([MSBuild]::IsOSPlatform('Windows')))">true</_LlamaLinux>
+    <_LlamaWindows Condition="'$(RuntimeIdentifier)' == 'win-x64' or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">true</_LlamaWindows>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Condition="'$(_LlamaLinux)' == 'true'" Include="$(_LlamaRuntimes)/linux-x64/**/*.so" Exclude="$(_LlamaRuntimes)/linux-x64/**/libmtmd.so"
+             Link="runtimes/linux-x64/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <Content Condition="'$(_LlamaWindows)' == 'true'" Include="$(_LlamaRuntimes)/win-x64/**/*.dll" Exclude="$(_LlamaRuntimes)/win-x64/**/mtmd.dll"
+             Link="runtimes/win-x64/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
