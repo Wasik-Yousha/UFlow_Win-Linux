@@ -65,6 +65,16 @@ public class CleanupSettingsTests
 
     private static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    /// <summary>Draws a frame; kept as a PNG when UFLOW_SCREENSHOT_DIR is set.</summary>
+    private static void Shot(Window w, string name)
+    {
+        w.CaptureRenderedFrame();
+        var frame = w.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        if (Environment.GetEnvironmentVariable("UFLOW_SCREENSHOT_DIR") is { Length: > 0 } dir)
+            frame!.Save(Path.Combine(dir, name));
+    }
+
     [AvaloniaFact]
     public void NotInstalledOffersTheDownloadAndKeepsTheSwitchesOff()
     {
@@ -76,7 +86,7 @@ public class CleanupSettingsTests
         Assert.False(Find(w, "polish-cleanup")!.IsEnabled);
         Assert.Null(Find(w, "remove-cleanup-model"));
         Assert.Equal(store.Choices.Count > 1, Find(w, "cleanup-model") is not null);
-        Assert.NotNull(w.CaptureRenderedFrame());
+        Shot(w, "settings-cleanup-not-installed.png");
         host.Service.Dispose();
     }
 
@@ -89,7 +99,7 @@ public class CleanupSettingsTests
         using (var f = File.Create(store.PathOf(store.Model))) f.SetLength(store.Model.Bytes);   // sparse
         store.Refresh();
         Dispatcher.UIThread.RunJobs();
-        w.CaptureRenderedFrame();
+        Shot(w, "settings-cleanup-installed.png");
 
         Assert.True(HasText(w, "Installed"));
         Assert.True(HasText(w, store.Model.DisplayName));
