@@ -91,20 +91,27 @@ public static class LanguageRouter
         var spans = new List<WordSpan>();
         if (tokens is not null && timestamps is not null && tokens.Count == timestamps.Count)
         {
-            double? start = null; double end = 0;
+            // Durations are ignored: sherpa-onnx's C# binding hands back
+            // uninitialised values (1e20, 1e-30, and different ones on each
+            // run of the same clip). Timestamps — where each token begins —
+            // are sound. A word spans its first to its last token; how far
+            // the sound runs on is AudioGate's business. Punctuation tokens
+            // come late (the full stop after the pause) and are skipped.
+            double? begin = null; double last = 0;
             for (var i = 0; i < tokens.Count; i++)
             {
                 var t = timestamps[i];
-                // sherpa-onnx's C# Durations can hold garbage; a token lasts < 2 s.
-                var d = durations is not null && i < durations.Count && float.IsFinite(durations[i]) && durations[i] is > 0 and < 2
-                    ? durations[i] : 0.08f;
                 if (!float.IsFinite(t) || t < 0) continue;
-                var newWord = tokens[i].StartsWith(' ') || start is null;
-                if (newWord && start is { } s) spans.Add(new WordSpan(s, end, 1));
-                if (newWord) start = t;
-                end = Math.Max(end, t + d);
+                var token = tokens[i] ?? "";
+                if (token.Trim().Length == 0 || token.Trim().All(char.IsPunctuation)) continue;
+                if (token.StartsWith(' ') || begin is null)
+                {
+                    if (begin is { } b) spans.Add(new WordSpan(b, last, 1));
+                    begin = t;
+                }
+                last = t;
             }
-            if (start is { } last) spans.Add(new WordSpan(last, end, 1));
+            if (begin is { } final) spans.Add(new WordSpan(final, last, 1));
         }
         return new EnglishTranscript(text.Trim(), words, spans);
     }
@@ -270,6 +277,10 @@ public static class AudioGate
     public static bool WorthTranscribing(ReadOnlySpan<float> samples, IReadOnlyList<(int Start, int End)>? ignoring = null) =>
         samples.Length >= (int)(Rate * MinimumSeconds) && AudibleSeconds(samples, ignoring) >= MinimumAudibleSeconds;
 
+    /// <summary>How far a word's sound runs past its last token's start
+    /// (a syllable or two), the last word's, and how early the first starts.</summary>
+    private const double WordTailSeconds = 0.4, LastWordTailSeconds = 1.0, LeadInSeconds = 0.3;
+
     /// <summary>Generous time for one spoken English word.</summary>
     private const double SecondsPerWord = 0.6;
 
@@ -284,16 +295,28 @@ public static class AudioGate
         const int window = Rate / 50;
         const double slack = 0.2;
         var stretched = spans.Sum(s => Math.Max(0, s.End - s.Start - (SecondsPerWord * Math.Max(s.Words, 1) + 0.3)));
+        // Parakeet's spans run from a word's first token to its last token's
+        // start, so a word's sound runs on past End: up to the next word, at
+        // most WordTail; the last word LastWordTail (FLEURS readers trail on
+        // ~1 s past the last token; a shorter tail sent clean English to the
+        // Bangla model in Automatic mode). Its first token also comes a little
+        // after the speech starts. The Mac's Apple spans cover the whole word and need none.
+        var covered = new (double From, double To)[spans.Count];
+        for (var i = 0; i < spans.Count; i++)
+        {
+            var s = spans[i];
+            var runOn = i + 1 < spans.Count
+                ? Math.Max(s.End, Math.Min(s.End + WordTailSeconds, spans[i + 1].Start))
+                : s.End + LastWordTailSeconds;
+            covered[i] = (s.Start - slack - (i == 0 ? LeadInSeconds : 0), runOn + slack);
+        }
         var unheard = 0;
         for (var start = 0; start < samples.Length; start += window)
         {
             var end = Math.Min(start + window, samples.Length);
             if (Rms(samples[start..end]) < SpeechRms) continue;
             var t = (start + window / 2.0) / Rate;
-            var covered = false;
-            foreach (var s in spans)
-                if (t >= s.Start - slack && t <= s.End + slack) { covered = true; break; }
-            if (!covered) unheard++;
+            if (!covered.Any(c => t >= c.From && t <= c.To)) unheard++;
         }
         return unheard * (double)window / Rate + stretched;
     }

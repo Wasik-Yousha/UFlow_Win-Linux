@@ -134,6 +134,12 @@ public sealed class LanguageTranscriber : IDisposable
             }
         }
         var unheard = AudioGate.UnheardSpeechSeconds(piece, english.Spans);
+#if DEBUG
+        // The Mac's UFLOW_TRACE: what routing saw, on stderr (never in the log).
+        if (Environment.GetEnvironmentVariable("UFLOW_TRACE") is not null)
+            Console.Error.WriteLine($"SPANS\t{english.Words.Count} words\t" + string.Join(" ",
+                english.Spans.Select(sp => $"{sp.Start:F2}-{sp.End:F2}")));
+#endif
         var verdict = LanguageRouter.Judge(mode, english, unheard);
         // Logs record events, never dictated words (Log's contract): the
         // doubtful word goes only into the trace the CLI prints.

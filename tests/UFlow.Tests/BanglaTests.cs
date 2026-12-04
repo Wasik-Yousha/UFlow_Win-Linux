@@ -223,12 +223,22 @@ public class LanguageRoutingTests
     [Fact]
     public void WordSpansComeFromParakeetTokens()
     {
-        var e = LanguageRouter.FromParakeet("Hello world",
-            [" Hel", "lo", " world"], [0.5f, 0.7f, 1.2f], [0.2f, 0.2f, 0.4f]);
+        var e = LanguageRouter.FromParakeet("Hello world.",
+            [" Hel", "lo", " world", "."], [0.5f, 0.7f, 1.2f, 2.4f], [0.2f, 0.2f, 0.4f, 0.1f]);
         Assert.Equal(2, e.Spans.Count);
         Assert.Equal(0.5, e.Spans[0].Start, 3);
-        Assert.Equal(0.9, e.Spans[0].End, 3);
-        Assert.Equal(1.6, e.Spans[1].End, 3);
+        Assert.Equal(0.7, e.Spans[0].End, 3);
+        Assert.Equal(1.2, e.Spans[1].End, 3); // the late full stop doesn't stretch "world"
+    }
+
+    [Fact]
+    public void GarbageDurationsAreIgnored()
+    {
+        // sherpa-onnx hands back durations like 1e-30 or 1e20, different on each run.
+        var e = LanguageRouter.FromParakeet("the aspect ratio",
+            [" the", " as", "pect", " ratio"], [0.64f, 1.12f, 1.36f, 3.5f], [1e-30f, 1e20f, 1.9f, float.NaN]);
+        Assert.Equal([(0.64, 0.64), (1.12, 1.36), (3.5, 3.5)],
+            e.Spans.Select(s => (Math.Round(s.Start, 2), Math.Round(s.End, 2))).ToArray());
     }
 }
 
@@ -263,7 +273,10 @@ public class AudioGateTests
     {
         var a = Tone(3.0, 0.2f);
         Assert.Equal(0, AudioGate.UnheardSpeechSeconds(a, [new WordSpan(0, 3, 6)]), 2);
-        Assert.InRange(AudioGate.UnheardSpeechSeconds(a, [new WordSpan(0, 1, 2)]), 1.7, 1.9);
+        // The last word's sound runs on 1.0 s (+0.2 slack) past its last token.
+        Assert.InRange(AudioGate.UnheardSpeechSeconds(a, [new WordSpan(0, 1, 2)]), 0.7, 0.9);
+        // Speech between two words is the first one running on, up to 0.4 s.
+        Assert.InRange(AudioGate.UnheardSpeechSeconds(a, [new WordSpan(0, 0.5, 1), new WordSpan(2.6, 2.6, 1)]), 1.2, 1.4);
     }
 }
 
