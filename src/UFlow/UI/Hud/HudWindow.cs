@@ -203,7 +203,7 @@ public sealed class HudWindow : Window
         _phase = Phase.Idle;
         if (!IsVisible || _hiding) return;
         var generation = ++_hideGeneration;
-        if (!AnimateFades)
+        if (!Fades)
         {
             Hide();
             return;
@@ -311,8 +311,23 @@ public sealed class HudWindow : Window
         return true;
     }
 
+    /// <summary>Fades only where there is something to fade over: an opaque
+    /// window would just flash its background first.</summary>
+    private bool Fades => AnimateFades && _transparent;
+
     private void ApplySurface()
     {
+        _body.Transitions = Fades
+            ? new Transitions
+            {
+                new DoubleTransition
+                {
+                    Property = OpacityProperty,
+                    Duration = TimeSpan.FromSeconds(Tok.M.HudFade),
+                    Easing = new CubicEaseInOut(),
+                },
+            }
+            : null;
         if (_transparent)
         {
             Background = Brushes.Transparent;
@@ -337,17 +352,6 @@ public sealed class HudWindow : Window
         _builtDark = Tok.IsDark;
         _body.Background = Tok.Grad.Chassis;
         _body.BorderBrush = Tok.Grad.Emboss;
-        _body.Transitions = AnimateFades
-            ? new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = OpacityProperty,
-                    Duration = TimeSpan.FromSeconds(Tok.M.HudFade),
-                    Easing = new CubicEaseInOut(),
-                },
-            }
-            : null;
         _counter.Background = Tok.C.LedWindow;
         _counter.BorderBrush = Tok.Grad.EmbossInset;
         _lamp.BorderBrush = Tok.C.RecordBezel;
@@ -562,7 +566,8 @@ internal sealed class HudWell : Control
     /// <summary>
     /// How often a new bar enters. The Mac pushes one per audio buffer and
     /// eases it in over 70 ms, which only reads as intended when buffers come
-    /// further apart than that; macOS input taps deliver about 100 ms each.
+    /// further apart than that; macOS input taps commonly hand over about
+    /// 100 ms at a time whatever size is asked for. (Inferred, not measured.)
     /// The capture here reports every ~33 ms, so three reports make a bar
     /// (their RMS combined, as one longer buffer would be) and the reports in
     /// between drive the ease. The trace then scrolls at the Mac's pace and
