@@ -19,9 +19,10 @@ namespace UFlow.Core.Speech;
 /// beside the dependency it needs (verified on CI: both present, correct byte
 /// counts, onnxruntime.dll loading fine on its own).
 ///
-/// Preloading onnxruntime.dll first does NOT fix it — already-resident modules
-/// only satisfy an import by module name if the loader considers them a match,
-/// and this case still fails. Adding the directory to the search path does.
+/// An already-loaded module satisfies an import by its name, whatever folder
+/// it came from, so whichever onnxruntime.dll is loaded first is the one
+/// sherpa-onnx binds to. This loads ours (from the extraction directory)
+/// first, then also adds that directory to the search path.
 /// </summary>
 internal static class NativeSearchPath
 {
@@ -37,7 +38,15 @@ internal static class NativeSearchPath
             // Resolve the directory from a DLL .NET can already find, rather
             // than reconstructing the bundle path (which depends on TEMP,
             // DOTNET_BUNDLE_EXTRACT_BASE_DIR and a hashed bundle id).
-            if (!NativeLibrary.TryLoad("onnxruntime.dll", out var handle))
+            //
+            // Assembly-scoped, like [DllImport]: it looks in the extraction
+            // directory first. A bare-name TryLoad is a plain LoadLibrary that
+            // never looks there, and Windows 10/11 can carry an older
+            // System32\onnxruntime.dll (Windows ML). Loading that one made it
+            // the resident "onnxruntime.dll", and sherpa-onnx-c-api.dll's
+            // import then bound to the wrong runtime. Loading ours first makes
+            // the import bind to it.
+            if (!NativeLibrary.TryLoad("onnxruntime.dll", typeof(NativeSearchPath).Assembly, null, out var handle))
             {
                 Log.Warn("engine", "onnxruntime.dll not loadable; native search path unchanged");
                 return;
