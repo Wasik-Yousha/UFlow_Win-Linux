@@ -138,7 +138,12 @@ The installer:
 - checks the download against `SHA256SUMS`
 - asks once to set up keyboard access (see below)
 
-It needs `libpulse` (PipeWire's Pulse layer counts), which every desktop distro ships, and `ffmpeg` or GStreamer for voice notes other than .wav.
+What it needs:
+
+- **Core app** (English dictation, the window): any x64 distro from the last decade (glibc 2.17+).
+- **Bangla and Clean-up:** glibc 2.34+ and `libgomp1`. That means Ubuntu 22.04+, Debian 12+, Fedora 35+ or Mint 21+; desktop installs already have both. On older systems those two features say they're unavailable, and English keeps working.
+- **Microphone:** `libpulse`, which every desktop distro ships (PipeWire's Pulse layer counts).
+- **Voice notes other than .wav:** `ffmpeg` or GStreamer.
 
 **The one-time permission.** Linux keeps two things behind root, on both X11 and Wayland:
 - seeing the hotkey in every app
