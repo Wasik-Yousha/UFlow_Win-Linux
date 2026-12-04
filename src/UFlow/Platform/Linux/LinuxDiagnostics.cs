@@ -47,6 +47,7 @@ internal static class LinuxDiagnostics
             }
             catch (Exception ex) { Fail($"{lib} did not load: {ex.GetType().Name}: {ex.Message}"); }
         }
+        NativeRuntimeChecks.Run(Pass, Fail);
 
         var paths = AppPaths.CreateDefault();
         if (ModelManifest.IsComplete(paths.ParakeetDir)) Pass("model complete");

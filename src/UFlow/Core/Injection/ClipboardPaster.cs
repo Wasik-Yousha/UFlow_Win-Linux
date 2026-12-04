@@ -50,8 +50,9 @@ public sealed class ClipboardPaster : ITextInjector
             var fgNow = NativeMethods.GetForegroundWindow();
 
             // Elevated target? UIPI would silently eat our Ctrl+V. Fail fast,
-            // silently, without touching the user's clipboard at all.
-            if (NativeMethods.IsWindowElevated(fgNow))
+            // silently, without touching the user's clipboard at all. (When
+            // UFlow itself runs as administrator, UIPI lets the paste through.)
+            if (!Environment.IsPrivilegedProcess && NativeMethods.IsWindowElevated(fgNow))
             {
                 Log.Info("paste", "skipped: elevated target");
                 return PasteResult.SkippedElevatedTarget;

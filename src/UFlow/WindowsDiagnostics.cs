@@ -113,6 +113,12 @@ internal static class WindowsDiagnostics
             output.WriteLine($"INFO  could not list base directory: {ex.GetType().Name}");
         }
 
+        // 1b. llama.cpp (clean-up) and whisper.cpp (Bangla). Both need the
+        //     Visual C++ 2015-2022 runtime (MSVCP140, VCRUNTIME140, VCOMP140).
+        NativeRuntimeChecks.Run(
+            s => output.WriteLine($"PASS  {s}"),
+            s => { output.WriteLine($"FAIL  {s}"); ok = false; });
+
         // 2. Capture devices visible to WASAPI.
         try
         {
