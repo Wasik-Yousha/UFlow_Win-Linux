@@ -194,12 +194,27 @@ public sealed class WhisperEngine : IDisposable
         {
             _processor?.Dispose(); _processor = null;
             _factory?.Dispose(); _factory = null;
+            Log.Error("whisper", $"{Model.Kind}: load failed: {ex.GetType().Name}: {ex.Message}");
+            if (IsMissingNative(ex))
+            {
+                // whisper.cpp itself couldn't load: say what the machine lacks
+                // instead of Whisper.net's bare "Native Library not found".
+                FailureReason = OperatingSystem.IsWindows()
+                    ? "Bangla needs the Microsoft Visual C++ 2015–2022 Redistributable (x64). Install it from aka.ms/vs/17/release/vc_redist.x64.exe, then try again."
+                    : "Bangla needs a newer Linux (glibc 2.34 and libgomp1, as in Ubuntu 22.04 or later). English dictation is unaffected.";
+                SetState(EngineState.Failed);
+                throw new FeatureUnavailableException(FailureReason, ex);
+            }
             FailureReason = $"{ex.GetType().Name}: {ex.Message}";
             SetState(EngineState.Failed);
-            Log.Error("whisper", $"{Model.Kind}: load failed: {FailureReason}");
             throw;
         }
     }
+
+    private static bool IsMissingNative(Exception ex) =>
+        ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException
+        || ex.Message.Contains("Native Library", StringComparison.OrdinalIgnoreCase)
+        || (ex.InnerException is { } inner && IsMissingNative(inner));
 
     private WhisperProcessor BuildProcessor(WhisperFactory factory)
     {

@@ -569,6 +569,7 @@ public sealed class SessionController : IDisposable
     private static string Friendly(Exception ex) => ex switch
     {
         MicUnavailableException m => m.Message,
+        FeatureUnavailableException f => f.Message,
         HttpRequestException => "Could not reach the model server. Check your internet connection and retry.",
         InvalidOperationException ioe when ex.Message.Contains("HTTP") => ex.Message,
         _ => "Dictation failed this time. Try again.",

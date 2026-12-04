@@ -42,9 +42,18 @@ jobs:
           $out = & ./out/UFlow.exe --self-check 2>&1 | Out-String
           $global:LASTEXITCODE = 0
           Write-Host $out
-          if ($out -notmatch 'PASS\s+all Win32 entry points resolve') {
-            throw "Win32 entry point check did not pass"
-          }
+          # Same gate as ci.yml: Win32 entry points, and every native runtime
+          # loading from the single-file extraction directory.
+          $x = '\\\.net\\UFlow\\'
+          $required = @(
+            'PASS\s+all Win32 entry points resolve',
+            "PASS\s+onnxruntime\.dll loads from .*$x",
+            "PASS\s+sherpa-onnx-c-api\.dll loads from .*$x",
+            "PASS\s+llama\.cpp loads .* from .*$x",
+            "PASS\s+whisper\.cpp loads .* from .*$x"
+          )
+          $missing = @($required | Where-Object { $out -notmatch $_ })
+          if ($missing.Count -gt 0) { throw "self-check is missing:`n$($missing -join "`n")" }
 
       - uses: actions/upload-artifact@v4
         with:

@@ -125,7 +125,7 @@ irm https://github.com/Wasik-Yousha/UFlow_Win-Linux/releases/latest/download/UFl
 .\UFlow.exe
 ```
 
-The exe is unsigned, so SmartScreen warns the first time after a browser download: click **More info → Run anyway**. `irm` downloads don't carry that warning. The clean-up model needs the Microsoft Visual C++ 2015–2022 runtime, which most PCs already have.
+The exe is unsigned, so SmartScreen warns the first time after a browser download: click **More info → Run anyway**. `irm` downloads don't carry that warning. Bangla and Clean-up need the [Microsoft Visual C++ 2015–2022 runtime (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), which most PCs already have; UFlow says so if it is missing. English dictation works without it.
 
 ### Linux
 

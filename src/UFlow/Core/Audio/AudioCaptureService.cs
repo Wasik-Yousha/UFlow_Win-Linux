@@ -6,6 +6,10 @@ using UFlow.Core;
 namespace UFlow.Core.Audio;
 
 /// <summary>Raised when no usable microphone exists.</summary>
+/// <summary>A feature can't run on this machine (a missing system runtime);
+/// the message says what to install. Shown to the user as is.</summary>
+public sealed class FeatureUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
 public sealed class MicUnavailableException : Exception
 {
     public MicUnavailableException(string message) : base(message) { }
