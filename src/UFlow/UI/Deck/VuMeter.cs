@@ -99,7 +99,11 @@ public sealed class VuMeter : Control
         // Face, scale, needle, glass, bezel: the stack of a physical meter.
         // Each is drawn with the face's rounded corners rather than under a
         // clip, which leaves the square corners showing on some backends.
-        ctx.DrawRectangle(Tok.Grad.Meter, null, face, Tok.R.Panel, Tok.R.Panel);
+        // Face and bezel share one rounded outline, so the face's edge never
+        // shows outside the bezel at the corners.
+        var rim = face.Deflate(Tok.W.Hairline / 2);
+        var rimRadius = Tok.R.Panel - Tok.W.Hairline / 2;
+        ctx.DrawRectangle(Tok.Grad.Meter, null, rim, rimRadius, rimRadius);
 
         var pivot = new Point(b.Width / 2, b.Height * 0.94);
         var arc = Math.Min(b.Width * 0.42, b.Height * 0.72);
@@ -118,8 +122,7 @@ public sealed class VuMeter : Control
                 new GradientStop(Colors.Transparent, 1),
             },
         }, null, new Rect(0, 0, b.Width, 18), Tok.R.Panel, Tok.R.Panel);
-        ctx.DrawRectangle(null, new Pen(Tok.C.MeterBezel, Tok.W.Hairline),
-            face.Deflate(Tok.W.Hairline / 2), Tok.R.Panel, Tok.R.Panel);
+        ctx.DrawRectangle(null, new Pen(Tok.C.MeterBezel, Tok.W.Hairline), rim, rimRadius, rimRadius);
     }
 
     private static Point PointOn(Point pivot, double radius, double t)
