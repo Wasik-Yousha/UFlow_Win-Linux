@@ -154,6 +154,14 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
         Post(Free);
     }
 
+    /// <summary>Frees the model and waits until it is (before deleting the file:
+    /// Windows can't delete a mapped file).</summary>
+    public Task UnloadAsync()
+    {
+        Volatile.Write(ref *_abort, 1);
+        return _disposed ? Task.CompletedTask : Run(() => { Free(); return true; });
+    }
+
     private bool Load()
     {
         CancelIdleUnload();

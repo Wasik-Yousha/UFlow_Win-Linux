@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using UFlow.Core.Audio;
+using UFlow.Core.Cleanup;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
@@ -95,6 +96,9 @@ public sealed class SessionController : IDisposable
     /// <summary>The clean-up switches from Settings, read at each dictation.</summary>
     public Func<TextContext>? TextOptions { get; set; }
 
+    /// <summary>The on-device clean-up model ("Clean up what I say"); null: none.</summary>
+    public ICleanupHook? Cleanup { get; set; }
+
     /// <summary>"Keep recordings on this computer": read once per dictation.</summary>
     public Func<bool>? KeepRecordings { get; set; }
 
@@ -165,6 +169,7 @@ public sealed class SessionController : IDisposable
                             _audio.Start();
                             _armed = true;
                             _armedAt = DateTimeOffset.UtcNow;
+                            Cleanup?.WarmUp(); // loads in the background while they talk
                         }
                         catch (MicUnavailableException) { /* Start reports it properly */ }
                     }
@@ -296,8 +301,9 @@ public sealed class SessionController : IDisposable
                 var app = _sessionSource == DictationSource.Window
                     ? AppKind.Other
                     : AppClassifier.Classify(_paster?.DescribeTarget(_foregroundAtStart));
-                var options = TextOptions?.Invoke() ?? new TextContext();
-                var processed = TextPipeline.Process(text, _dictionary, options with { App = app });
+                var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = app };
+                var processed = await TextPipeline.ProcessAsync(text, _dictionary, options,
+                    SessionCleanup.Step(Cleanup, options), cts.Token);
                 var corrections = processed.Corrections;
                 if (corrections.Count > 0)
                     Log.Info("session", $"dictionary applied {corrections.Count} correction(s)");
@@ -377,6 +383,7 @@ public sealed class SessionController : IDisposable
         // first dictation after launch doesn't wait for it at the end.
         _ = Task.Run(async () =>
         {
+            Cleanup?.WarmUp();
             try { await _engine.EnsureReadyAsync(_lifetime.Token); }
             catch (Exception ex) { Log.Warn("engine", $"preload failed: {ex.GetType().Name}"); }
         });
@@ -447,6 +454,7 @@ public sealed class SessionController : IDisposable
         var seconds = samples.Length / 16000.0;
         if (seconds > MaxVoiceNote.TotalSeconds)
             throw new InvalidOperationException("That recording is longer than 15 minutes.");
+        Cleanup?.WarmUp();
         await _engine.EnsureReadyAsync(ct);
         var pieces = PauseCutter.Split(samples, TimeSpan.FromSeconds(25));
         var texts = new List<string>();
@@ -457,8 +465,9 @@ public sealed class SessionController : IDisposable
             var t = await _engine.DecodeAsync(samples[start..end], ct);
             if (!string.IsNullOrWhiteSpace(t)) texts.Add(t);
         }
-        var options = TextOptions?.Invoke() ?? new TextContext();
-        var processed = TextPipeline.Process(string.Join(" ", texts), _dictionary, options with { App = AppKind.Other });
+        var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = AppKind.Other };
+        var processed = await TextPipeline.ProcessAsync(string.Join(" ", texts), _dictionary, options,
+            SessionCleanup.Step(Cleanup, options, SessionCleanup.VoiceNoteBudget, "voicenote"), ct);
         if (processed.IsEmpty) return null;
         var entry = new TranscriptEntry(DateTimeOffset.Now, processed.Text, processed.Corrections, DictationSource.File, seconds);
         try { _history.Add(entry); TranscriptAdded?.Invoke(entry); }

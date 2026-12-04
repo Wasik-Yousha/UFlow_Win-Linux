@@ -57,6 +57,17 @@ internal static class LlamaRuntime
         }
     }
 
+    /// <summary>Whether a load was attempted, and its problem (null when it worked).
+    /// Doesn't load.</summary>
+    public static bool EnsureLoadedTried(out string? problem)
+    {
+        lock (Gate)
+        {
+            problem = _problem;
+            return _tried;
+        }
+    }
+
     private static string? Load()
     {
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64)

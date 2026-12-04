@@ -3,6 +3,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using UFlow.Core;
 using UFlow.Core.Audio;
+using UFlow.Core.Cleanup;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
@@ -27,6 +28,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
     private readonly HistoryStore _history;
     private Settings _settings;
     private readonly SessionController _session;
+    private readonly CleanupService _cleanup;
     private readonly HotkeyService _hotkey;
     private readonly Updater _updater = new();
     private readonly TrayService _tray;
@@ -61,6 +63,8 @@ public sealed class AppServices : ISettingsHost, IDisposable
             FormatForApp = _settings.FormatForApp,
         };
         _session.KeepRecordings = () => _settings.KeepRecordings;
+        _cleanup = new CleanupService(_paths.ModelsRoot, () => _settings);
+        _session.Cleanup = _cleanup;
         _hotkey = new HotkeyService(PlatformServices.CreateKeyboardSource(),
             _settings.EffectiveHotkey, _settings.HotkeyMode);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
@@ -75,6 +79,9 @@ public sealed class AppServices : ISettingsHost, IDisposable
     HotkeyService? ISettingsHost.Hotkey => _hotkey;
 
     public Updater Updater => _updater;
+
+    /// <summary>The on-device clean-up model (Settings → Clean-up).</summary>
+    public CleanupService Cleanup => _cleanup;
 
     /// <summary>File picker for voice notes (tray menu, window button).</summary>
     public async Task PickVoiceNotesAsync()
@@ -135,6 +142,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
         if (!Equals(old.EffectiveHotkey, _settings.EffectiveHotkey) || old.HotkeyMode != _settings.HotkeyMode)
             _hotkey.SetTrigger(_settings.EffectiveHotkey, _settings.HotkeyMode);
         Sounds.Enabled = _settings.Sounds;
+        _cleanup.ApplySettings(old, _settings);
         if (old.CheckForUpdates != _settings.CheckForUpdates)
             _updater.SetEnabled(_settings.CheckForUpdates);
         if (old.OpenAtLogin != _settings.OpenAtLogin)
@@ -307,6 +315,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
             _hotkey.Dispose();
             _updater.Dispose();
             _session.Dispose();
+            _cleanup.Dispose();
             _engine.Dispose();
             _tray.Dispose();
             Dispatcher.UIThread.Post(() =>
