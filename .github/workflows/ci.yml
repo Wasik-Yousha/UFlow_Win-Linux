@@ -72,8 +72,8 @@ jobs:
 
       # No keyboard access or mic on a runner, so the exit code is no gate.
       # Run what users get: the tarball, unpacked somewhere else. Every native
-      # must load from the package or its single-file extraction directory,
-      # never from the build tree.
+      # must load from the single-file extraction directory, never from the
+      # package folder or the build tree.
       - name: Self-check
         run: |
           pkg="$RUNNER_TEMP/pkg"; mkdir -p "$pkg"
@@ -82,7 +82,7 @@ jobs:
           export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$RUNNER_TEMP/extract"
           out="$(cd "$RUNNER_TEMP" && "$pkg/UFlow/UFlow" --self-check 2>&1 || true)"
           echo "$out"
-          x="($RUNNER_TEMP/extract/UFlow/|$pkg/UFlow)"
+          x="$RUNNER_TEMP/extract/UFlow/"
           for want in 'All self-checks passed' 'PASS  libsherpa-onnx-c-api\.so loads' \
                       "PASS  llama\.cpp loads .* from $x" "PASS  whisper\.cpp loads .* from $x"; do
             echo "$out" | grep -qE "$want" || { echo "::error::self-check is missing: $want"; exit 1; }

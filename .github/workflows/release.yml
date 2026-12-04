@@ -73,13 +73,20 @@ jobs:
       - run: scripts/package-linux.sh dist
 
       # A runner has no keyboard access, mic or model, so the overall exit
-      # code is no gate; the native speech runtime must load, though.
-      - name: Verify the speech runtime loads
+      # code is no gate. Run the tarball users get, unpacked elsewhere: every
+      # native must load from the single-file extraction directory.
+      - name: Verify the native runtimes load
         run: |
-          out="$(UFLOW_NO_AUTOSTART=1 dist/UFlow/UFlow --self-check 2>&1 || true)"
+          pkg="$RUNNER_TEMP/pkg"; mkdir -p "$pkg"
+          tar -xzf dist/UFlow-linux-x64.tar.gz -C "$pkg"
+          export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$RUNNER_TEMP/extract"
+          out="$(cd "$RUNNER_TEMP" && UFLOW_NO_AUTOSTART=1 "$pkg/UFlow/UFlow" --self-check 2>&1 || true)"
           echo "$out"
-          echo "$out" | grep -q 'PASS  libsherpa-onnx-c-api.so loads'
-          echo "$out" | grep -q 'All self-checks passed'
+          x="$RUNNER_TEMP/extract/UFlow/"
+          for want in 'All self-checks passed' 'PASS  libsherpa-onnx-c-api\.so loads' \
+                      "PASS  llama\.cpp loads .* from $x" "PASS  whisper\.cpp loads .* from $x"; do
+            echo "$out" | grep -qE "$want" || { echo "::error::self-check is missing: $want"; exit 1; }
+          done
 
       - uses: actions/upload-artifact@v4
         with:
