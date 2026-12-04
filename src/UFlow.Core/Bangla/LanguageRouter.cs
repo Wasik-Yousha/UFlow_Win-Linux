@@ -172,6 +172,17 @@ public static class LanguageRouter
     public static bool WhisperHeardBangla(string heard) => BanglaWordCount(heard) >= 2;
 
     /// <summary>
+    /// The mixed check's question, asked of the text the mixed route would
+    /// type: Bangla words that are only English words Whisper spelled in
+    /// Bangla script ("ক্ষেপ্ত" for "kept") get Parakeet's spelling back there,
+    /// so they are not Bangla speech. Without Apple's confidence a name can
+    /// trigger the check in a plain English sentence; this keeps Whisper's
+    /// stray "আর" (for "are") out of it. The Mac counts Whisper's raw words.
+    /// </summary>
+    public static bool WhisperHeardBangla(LanguageMode mode, string heard, EnglishTranscript english) =>
+        WhisperHeardBangla(heard) && BanglaWordCount(Route(mode, heard, english)) >= 2;
+
+    /// <summary>
     /// Automatic mode, after Whisper: short replies are where the English
     /// model's certainty says least. The Bangla model writes English speech as
     /// English sounds in Bangla script ("গ্যারেট"); read back in Latin letters,

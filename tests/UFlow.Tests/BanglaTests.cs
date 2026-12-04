@@ -133,6 +133,20 @@ public class LanguageRoutingTests
     }
 
     [Fact]
+    public void EnglishSpelledInBanglaScriptIsNotBanglaSpeech()
+    {
+        // Measured on a FLEURS English clip: Whisper wrote "are kept" as "আর ক্ষেপ্ত".
+        var english = En("but old versions are kept online to serve as a scrapbook");
+        Assert.True(LanguageRouter.WhisperHeardBangla("but olth versions আর ক্ষেপ্ত online to services grappoc"));
+        Assert.False(LanguageRouter.WhisperHeardBangla(LanguageMode.Bangla,
+            "but olth versions আর ক্ষেপ্ত online to services grappoc", english));
+        // Bangla the English model dropped stays Bangla.
+        var dropped = En("I will send the report okay");
+        Assert.True(LanguageRouter.WhisperHeardBangla(LanguageMode.Bangla,
+            "I will send the report কালকে সকালে okay", dropped));
+    }
+
+    [Fact]
     public void TwoNonWordsInASureSentenceGetAMixedCheckButOneNameDoesNot()
     {
         // Bangla Parakeet turned into sound-alike non-words, inside English.

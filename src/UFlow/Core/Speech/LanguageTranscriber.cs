@@ -135,12 +135,15 @@ public sealed class LanguageTranscriber : IDisposable
         }
         var unheard = AudioGate.UnheardSpeechSeconds(piece, english.Spans);
         var verdict = LanguageRouter.Judge(mode, english, unheard);
-        var conf = (english.Confidence is { } c ? c.ToString("F2") : "-") + $" unheard={unheard:F2}"
-                   + (english.Words.Take(english.Words.Count - 1).FirstOrDefault(w => w.Confidence < LanguageRouter.DoubtfulWord) is { Text: { } d } ? $" doubtful={d}" : "");
+        // Logs record events, never dictated words (Log's contract): the
+        // doubtful word goes only into the trace the CLI prints.
+        var conf = (english.Confidence is { } c ? c.ToString("F2") : "-") + $" unheard={unheard:F2}";
+        var traced = conf + (english.Words.Take(english.Words.Count - 1)
+            .FirstOrDefault(w => w.Confidence < LanguageRouter.DoubtfulWord) is { Text: { } d } ? $" doubtful={d}" : "");
         if (verdict == EnglishVerdict.English)
         {
             Log.Info("bangla", $"routed to English (stand-in confidence {conf}, unheard {unheard:F2} s)");
-            return (english.Text, $"english conf={conf}");
+            return (english.Text, $"english conf={traced}");
         }
 
         // The silence gate guards Whisper only (as on the Mac): near-silence is
@@ -149,7 +152,7 @@ public sealed class LanguageTranscriber : IDisposable
         {
             Log.Info("bangla", "too short or silent for Whisper");
             var nothing = LanguageRouter.Route(mode, "", english);
-            return (nothing, $"silent→{(nothing.Length > 0 ? "english" : "nothing")} conf={conf}");
+            return (nothing, $"silent→{(nothing.Length > 0 ? "english" : "nothing")} conf={traced}");
         }
 
         using var decode = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -158,26 +161,26 @@ public sealed class LanguageTranscriber : IDisposable
         {
             var finished = await Task.WhenAny(whisperTask, Task.Delay(MixedCheckWait, ct));
             if (finished == whisperTask && whisperTask.IsCompletedSuccessfully
-                && LanguageRouter.WhisperHeardBangla(whisperTask.Result.Text))
+                && LanguageRouter.WhisperHeardBangla(mode, whisperTask.Result.Text, english))
             {
                 Log.Info("bangla", $"English sure ({conf}) but Whisper heard Bangla too — mixed sentence");
-                return (LanguageRouter.Route(mode, whisperTask.Result.Text, english), $"mixed conf={conf}");
+                return (LanguageRouter.Route(mode, whisperTask.Result.Text, english), $"mixed conf={traced} heard=[{whisperTask.Result.Text}]");
             }
             // Stop a decode that ran over, or the next dictation queues behind it.
             decode.Cancel();
             try { await whisperTask; } catch { }
             Log.Info("bangla", $"routed to English after the mixed check ({conf})");
-            return (english.Text, $"english(checked) conf={conf}");
+            return (english.Text, $"english(checked) conf={traced}");
         }
 
         var heard = (await whisperTask).Text;
         if (mode == LanguageMode.Auto && LanguageRouter.AutoShortEnglishAfterWhisper(english, heard))
         {
             Log.Info("bangla", "Auto: short English (sounds like the Bangla model's text)");
-            return (english.Text, $"english(short) conf={conf}");
+            return (english.Text, $"english(short) conf={traced}");
         }
         Log.Info("bangla", $"routed to Whisper ({mode}, English stand-in confidence {conf}, {english.Words.Count} words)");
-        return (LanguageRouter.Route(mode, heard, english), $"whisper conf={conf}");
+        return (LanguageRouter.Route(mode, heard, english), $"whisper conf={traced}");
     }
 
     public void Dispose()
