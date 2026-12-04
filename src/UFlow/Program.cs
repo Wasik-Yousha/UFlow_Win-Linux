@@ -54,6 +54,12 @@ internal static class Program
                 return coreOk && winOk ? 0 : 1;
             }
 
+            var tl = Array.IndexOf(args, "--transcribe-lang");
+            if (tl >= 0)
+            {
+                AttachParentConsole();
+                return DevCommands.TranscribeLangAsync(args.Skip(tl + 1).ToList()).GetAwaiter().GetResult();
+            }
             var ti = Array.IndexOf(args, "--transcribe");
             if (ti >= 0)
             {

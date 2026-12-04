@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using UFlow.Core;
+using UFlow.Core.Bangla;
 using UFlow.Core.Hooking;
 using UFlow.UI.Deck;
 
@@ -114,6 +115,7 @@ public sealed partial class SettingsView : UserControl
         _host.SettingsChanged -= _onSettings;
         DetachCleanup();
         if (_host.Hotkey is { } hk) hk.ChordHeldChanged -= _onHeld;
+        DetachLanguage();
     }
 
     // -----------------------------------------------------------------
@@ -126,11 +128,24 @@ public sealed partial class SettingsView : UserControl
         var rack = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("1.25*,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
             ColumnSpacing = Tok.S.S16,
+            RowSpacing = Tok.S.S16,
         };
         rack.Children.Add(Panel("Shortcut", ShortcutModule(s)));
+        // Language beside Shortcut, as on the Mac (SettingsView.Language.cs).
+        var language = Panel("Language", LanguageModule(s));
+        Grid.SetColumn(language, 1);
+        rack.Children.Add(language);
+        // Second row as on the Mac: Clean-up | General.
         var general = Panel("General", GeneralModule(s));
-        Grid.SetColumn(general, 1);
+        Grid.SetRow(general, 1);
+        if (CleanupPanel(s) is { } cleanup)
+        {
+            Grid.SetRow(cleanup, 1);
+            rack.Children.Add(cleanup);
+            Grid.SetColumn(general, 1);
+        }
         rack.Children.Add(general);
 
         var page = new StackPanel
@@ -139,7 +154,6 @@ public sealed partial class SettingsView : UserControl
             Margin = new Thickness(0, Tok.S.S4, 0, Tok.S.S24),
             Children = { rack },
         };
-        if (CleanupPanel(s) is { } cleanup) page.Children.Add(cleanup);
         page.Children.Add(MoreModule(s));
         _scroll.Content = page;
     }
@@ -423,6 +437,10 @@ public sealed partial class SettingsView : UserControl
                     on => _host.UpdateSettings(x => x with { DropPadding = on }))),
                 Row("Format for the app I'm in", Switch("format-for-app", s.FormatForApp,
                     on => _host.UpdateSettings(x => x with { FormatForApp = on }))),
+                s.Language.UsesWhisper()
+                    ? Row("Transcribe long Bangla while I talk", Switch("chunk-bangla", s.ChunkBanglaWhileTalking,
+                        on => _host.UpdateSettings(x => x with { ChunkBanglaWhileTalking = on })))
+                    : null,
                 Row("Appearance", Segments("appearance", s.Appearance,
                     [(Appearance.System, "Auto"), (Appearance.Light, "Light"), (Appearance.Dark, "Dark")],
                     a => _host.UpdateSettings(x => x with { Appearance = a }))),

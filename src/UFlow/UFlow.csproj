@@ -43,6 +43,9 @@
     <!-- Natives only, and only for the two platforms UFlow ships (the package's
          own build props would copy every OS and arch into bin/). -->
     <PackageReference Include="LLamaSharp.Backend.Cpu" Version="0.30.0" ExcludeAssets="build" GeneratePathProperty="true" />
+    <!-- Bangla: whisper.cpp through Whisper.net (CPU runtime). -->
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
 
   <!-- runtimes/<rid>/native/<avx|avx2|avx512|noavx>/ next to the app; inside a
@@ -59,6 +62,26 @@
     <Content Condition="'$(_LlamaWindows)' == 'true'" Include="$(_LlamaRuntimes)/win-x64/**/*.dll" Exclude="$(_LlamaRuntimes)/win-x64/**/mtmd.dll"
              Link="runtimes/win-x64/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
+
+  <!-- Whisper.net.Runtime copies whisper.cpp for every platform it supports
+       (Android, iOS, macOS…) as loose runtimes/<rid>/ files. Keep only the
+       ones this app ships, and in a single-file publish bundle the target's
+       own (they self-extract with the other natives; WhisperNatives points
+       Whisper.net at them). -->
+  <Target Name="UFlowTrimWhisperNatives" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_UFlowWhisperRids Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_UFlowWhisperRids>
+      <_UFlowWhisperRids Condition="'$(RuntimeIdentifier)' == ''">linux-x64;win-x64</_UFlowWhisperRids>
+    </PropertyGroup>
+    <ItemGroup>
+      <_UFlowWhisperNative Include="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/')) And $([System.String]::Copy('%(None.FullPath)').Contains('whisper.net.runtime'))" />
+      <_UFlowWhisperKeep Include="@(_UFlowWhisperNative)" Condition="$([System.String]::Copy(';$(_UFlowWhisperRids);').Contains(';$([System.String]::Copy('%(_UFlowWhisperNative.TargetPath)').Split('/')[1]);'))" />
+      <None Remove="@(_UFlowWhisperNative)" />
+      <None Include="@(_UFlowWhisperKeep)" ExcludeFromSingleFile="false" />
+      <!-- The macOS Metal shader the runtime package also drops next to the app. -->
+      <None Remove="@(None)" Condition="'%(None.Extension)' == '.metal' And $([System.String]::Copy('%(None.FullPath)').Contains('whisper.net.runtime'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\UFlow.Core\UFlow.Core.csproj" />

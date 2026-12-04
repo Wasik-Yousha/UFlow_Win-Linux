@@ -1,4 +1,5 @@
 using UFlow.Core;
+using UFlow.Core.Bangla;
 using UFlow.Core.Speech;
 using UFlow.Platform;
 
@@ -20,6 +21,52 @@ internal static class DevCommands
         {
             var samples = await UFlow.Core.Audio.AudioFileDecoder.DecodeAsync(f, CancellationToken.None);
             await Decode(engine, dict, samples, Path.GetFileName(f));
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>UFlow --transcribe-lang &lt;mode&gt; file…</c>: audio files through the
+    /// chosen language mode's models, routing and text pipeline (romanized for
+    /// Banglish), as a live dictation would be. Prints the text, how each piece
+    /// was routed, and the timing. Opens no window. Modes: english, auto,
+    /// banglish, bangla, banglaOnly. Downloads the mode's model if needed.
+    /// </summary>
+    public static async Task<int> TranscribeLangAsync(IReadOnlyList<string> args)
+    {
+        var mode = args.Count > 0 ? UFlow.Core.Bangla.LanguageModes.Parse(args[0]) : null;
+        if (mode is not { } m || args.Count < 2)
+        {
+            Console.Error.WriteLine("usage: UFlow --transcribe-lang <english|auto|banglish|bangla|banglaOnly> <audio files…>");
+            return 2;
+        }
+        var (engine, dict) = await ReadyAsync();
+        var paths = AppPaths.CreateDefault();
+        using var lang = new LanguageTranscriber(engine, LanguageTranscriber.ModelDir(paths));
+        if (lang.EngineFor(m) is { } whisper)
+        {
+            if (!whisper.ModelOnDisk())
+            {
+                Console.WriteLine($"downloading the {m.Label()} model ({whisper.Model.SizeLabel})…");
+                var last = -1;
+                whisper.DownloadProgress += p => { if (p.Percent / 10 != last) { last = p.Percent / 10; Console.WriteLine($"  {p.Percent}%"); } };
+            }
+            var t0 = DateTime.UtcNow;
+            await whisper.EnsureReadyAsync(CancellationToken.None);
+            Console.WriteLine($"{whisper.Model.FileName} loaded in {(DateTime.UtcNow - t0).TotalSeconds:F1} s; {WhisperEngine.Threads} threads");
+        }
+        Console.WriteLine($"mode: {m.Label()}");
+        foreach (var f in args.Skip(1))
+        {
+            var samples = await UFlow.Core.Audio.AudioFileDecoder.DecodeAsync(f, CancellationToken.None);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var result = await lang.TranscribeAsync(samples, m, null, CancellationToken.None);
+            var ms = sw.ElapsedMilliseconds;
+            var processed = UFlow.Core.Text.TextPipeline.Process(result.Text, dict,
+                new UFlow.Core.Text.TextContext { Romanize = m.Romanizes(), FormatForApp = false });
+            var seconds = samples.Length / 16000.0;
+            Console.WriteLine($"[{Path.GetFileName(f)}] {seconds:F1} s audio → {ms} ms ({ms / 1000.0 / Math.Max(seconds, 0.001):F2}× real time) · {string.Join(", ", result.Trace)}");
+            Console.WriteLine($"  {processed.Text}");
         }
         return 0;
     }

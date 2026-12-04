@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using UFlow.Core.Audio;
 using UFlow.Core.Cleanup;
+using UFlow.Core.Bangla;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
@@ -101,6 +102,36 @@ public sealed class SessionController : IDisposable
 
     /// <summary>"Keep recordings on this computer": read once per dictation.</summary>
     public Func<bool>? KeepRecordings { get; set; }
+
+    // ---- Language modes (Bangla) --------------------------------------------
+    /// <summary>The language mode, read at key-down: a switch mid-recording
+    /// applies to the next one (the Mac's rule). Null = English.</summary>
+    public Func<LanguageMode>? Language { get; set; }
+
+    /// <summary>Whisper and the English/Bangla routing for the Bangla modes.</summary>
+    public LanguageTranscriber? Languages { get; set; }
+
+    /// <summary>Settings → Language → "Transcribe long Bangla while I talk".</summary>
+    public Func<bool>? ChunkBanglaWhileTalking { get; set; }
+
+    /// <summary>A Bangla dictation found its model not downloaded yet: the host
+    /// starts (or shows) the download.</summary>
+    public event Action<LanguageMode>? ModelNeeded;
+
+    private LanguageMode _sessionMode = LanguageMode.English;
+    /// <summary>Where the start click falls in this recording (sample index).</summary>
+    private int _cueSample = -1;
+
+    private bool SessionIsBangla => _sessionMode.UsesWhisper() && Languages is not null;
+
+    /// <summary>The start click, relative to <paramref name="offset"/>: not speech
+    /// for the Bangla silence gate (Whisper turns a lone click into words).</summary>
+    private IReadOnlyList<(int, int)>? CueFrom(int offset)
+    {
+        if (_cueSample < 0) return null;
+        var (start, end) = (_cueSample - 320 - offset, _cueSample + 4000 - offset); // -20 ms … +250 ms
+        return end > 0 ? [(Math.Max(0, start), end)] : null;
+    }
 
     public void AttachToHotkey(HotkeyService hotkey)
     {
@@ -278,11 +309,24 @@ public sealed class SessionController : IDisposable
                 }
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-                await _engine.EnsureReadyAsync(cts.Token);
+                var mode = _sessionMode;
+                var bangla = SessionIsBangla;
+                if (bangla && !Languages!.IsInstalled(mode))
+                {
+                    Log.Info("session", $"{mode}: Bangla model not downloaded yet");
+                    try { ModelNeeded?.Invoke(mode); } catch { }
+                    SetError("The Bangla model is still downloading. Dictate again once it's ready (Settings → Language).");
+                    Finish(DictationPhase.Idle);
+                    return;
+                }
+                if (bangla) await Languages!.EnsureReadyAsync(mode, cts.Token);
+                else await _engine.EnsureReadyAsync(cts.Token);
 
                 var decodeStart = DateTime.UtcNow;
                 var tail = committed < samples.Length ? samples[committed..] : Array.Empty<float>();
-                var tailText = tail.Length >= 1600 ? await _engine.DecodeAsync(tail, cts.Token) : "";
+                var tailText = tail.Length < 1600 ? ""
+                    : bangla ? (await Languages!.TranscribeAsync(tail, mode, CueFrom(committed), cts.Token)).Text
+                    : await _engine.DecodeAsync(tail, cts.Token);
                 if (!string.IsNullOrWhiteSpace(tailText)) pieces.Add(tailText);
                 var text = string.Join(" ", pieces);
                 Log.Info("session",
@@ -301,7 +345,7 @@ public sealed class SessionController : IDisposable
                 var app = _sessionSource == DictationSource.Window
                     ? AppKind.Other
                     : AppClassifier.Classify(_paster?.DescribeTarget(_foregroundAtStart));
-                var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = app };
+                var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = app, Romanize = mode.Romanizes() };
                 var processed = await TextPipeline.ProcessAsync(text, _dictionary, options,
                     SessionCleanup.Step(Cleanup, options), cts.Token);
                 var corrections = processed.Corrections;
@@ -377,16 +421,31 @@ public sealed class SessionController : IDisposable
     {
         _pieces.Clear();
         _committed = 0;
+        _sessionMode = Language?.Invoke() ?? LanguageMode.English;
+        _cueSample = RecordingStartedAt is { } began
+            ? Math.Max(0, (int)((DateTimeOffset.UtcNow - began).TotalSeconds * PauseCutter.Rate))
+            : -1;
         _progressiveStop = new CancellationTokenSource();
         var stop = _progressiveStop.Token;
+        var mode = _sessionMode;
+        var bangla = SessionIsBangla;
         // Load the model while the person talks (the Mac does the same), so the
         // first dictation after launch doesn't wait for it at the end.
         _ = Task.Run(async () =>
         {
             Cleanup?.WarmUp();
-            try { await _engine.EnsureReadyAsync(_lifetime.Token); }
+            try
+            {
+                if (bangla) Languages!.Preload(mode);
+                if (!bangla || mode.UsesEnglishCompanion()) await _engine.EnsureReadyAsync(_lifetime.Token);
+            }
             catch (Exception ex) { Log.Warn("engine", $"preload failed: {ex.GetType().Name}"); }
         });
+        // Bangla: the Mac's chunker — cuts only after 10 s, at a 0.4 s pause,
+        // and only with "Transcribe long Bangla while I talk" on.
+        var minPiece = bangla ? WhisperModels.MinChunk : MinPiece;
+        var minPause = bangla ? WhisperModels.Pause : MinPause;
+        if (bangla && ChunkBanglaWhileTalking?.Invoke() == false) { _progressive = Task.CompletedTask; return; }
         _progressive = Task.Run(async () =>
         {
             while (true)
@@ -397,11 +456,13 @@ public sealed class SessionController : IDisposable
                 {
                     var total = _audio.SampleCount;
                     if (total < ProgressiveAfter.TotalSeconds * PauseCutter.Rate) continue;
-                    if (_engine.State != EngineState.Ready) continue;
-                    if (total - _committed < (MinPiece.TotalSeconds + 1) * PauseCutter.Rate) continue;
+                    if (bangla ? !Languages!.IsInstalled(mode) : _engine.State != EngineState.Ready) continue;
+                    if (total - _committed < (minPiece.TotalSeconds + 1) * PauseCutter.Rate) continue;
                     var window = _audio.Slice(_committed, total);
-                    if (PauseCutter.FindCut(window, MinPause, MinPiece) is not { } cut) continue;
-                    var text = await _engine.DecodeAsync(window[..cut], _lifetime.Token);
+                    if (PauseCutter.FindCut(window, minPause, minPiece) is not { } cut) continue;
+                    var text = bangla
+                        ? (await Languages!.TranscribeAsync(window[..cut], mode, CueFrom(_committed), _lifetime.Token)).Text
+                        : await _engine.DecodeAsync(window[..cut], _lifetime.Token);
                     if (!string.IsNullOrWhiteSpace(text)) _pieces.Add(text);
                     _committed += cut;
                     Log.Info("session", $"piece decoded while talking ({cut / (double)PauseCutter.Rate:F1} s)");
@@ -455,17 +516,27 @@ public sealed class SessionController : IDisposable
         if (seconds > MaxVoiceNote.TotalSeconds)
             throw new InvalidOperationException("That recording is longer than 15 minutes.");
         Cleanup?.WarmUp();
-        await _engine.EnsureReadyAsync(ct);
+        // Voice notes use the chosen language mode too.
+        var mode = Language?.Invoke() ?? LanguageMode.English;
+        var bangla = mode.UsesWhisper() && Languages is not null;
+        if (bangla)
+        {
+            if (!Languages!.IsInstalled(mode)) progress?.Report($"Downloading the {mode.Label()} model…");
+            await Languages.EnsureReadyAsync(mode, ct);
+        }
+        else await _engine.EnsureReadyAsync(ct);
         var pieces = PauseCutter.Split(samples, TimeSpan.FromSeconds(25));
         var texts = new List<string>();
         for (var i = 0; i < pieces.Count; i++)
         {
             progress?.Report(pieces.Count > 1 ? $"Transcribing… {100 * i / pieces.Count}%" : "Transcribing…");
             var (start, end) = pieces[i];
-            var t = await _engine.DecodeAsync(samples[start..end], ct);
+            var t = bangla
+                ? (await Languages!.TranscribeAsync(samples[start..end], mode, null, ct)).Text
+                : await _engine.DecodeAsync(samples[start..end], ct);
             if (!string.IsNullOrWhiteSpace(t)) texts.Add(t);
         }
-        var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = AppKind.Other };
+        var options = (TextOptions?.Invoke() ?? new TextContext()) with { App = AppKind.Other, Romanize = mode.Romanizes() };
         var processed = await TextPipeline.ProcessAsync(string.Join(" ", texts), _dictionary, options,
             SessionCleanup.Step(Cleanup, options, SessionCleanup.VoiceNoteBudget, "voicenote"), ct);
         if (processed.IsEmpty) return null;

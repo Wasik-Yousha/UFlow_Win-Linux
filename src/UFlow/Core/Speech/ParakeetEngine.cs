@@ -154,6 +154,32 @@ public sealed class ParakeetEngine : IDisposable
         }
     }
 
+    /// <summary>
+    /// As <see cref="DecodeAsync"/>, with the token timings the Bangla modes'
+    /// routing reads (which stretches of speech Parakeet wrote nothing for).
+    /// </summary>
+    public async Task<UFlow.Core.Bangla.EnglishTranscript> DecodeDetailedAsync(float[] samples16kMono, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var recognizer = _recognizer
+                ?? throw new InvalidOperationException("Decode requested before initialization");
+            return await Task.Run(() =>
+            {
+                using var stream = recognizer.CreateStream();
+                stream.AcceptWaveform(16000, samples16kMono);
+                recognizer.Decode(stream);
+                var r = stream.Result;
+                return UFlow.Core.Bangla.LanguageRouter.FromParakeet((r.Text ?? "").Trim(), r.Tokens, r.Timestamps, r.Durations);
+            }, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Clears failure so the next EnsureReadyAsync retries from scratch.</summary>
     public void ResetFailure()
     {

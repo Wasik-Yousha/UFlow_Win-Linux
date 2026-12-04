@@ -7,4 +7,10 @@
     <RootNamespace>UFlow.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- SCOWL English words: the stand-in for the Mac's spell checker when
+         routing Bangla dictations (see Bangla/EnglishLexicon.cs). -->
+    <EmbeddedResource Include="Bangla\english-words.txt.gz" LogicalName="UFlow.Core.Bangla.english-words.txt.gz" />
+  </ItemGroup>
+
 </Project>
