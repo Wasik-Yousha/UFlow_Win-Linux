@@ -18,7 +18,7 @@ public class WindowSnapshotTests
     /// a corrected dictation, a user-corrected one with a kept recording, a
     /// voice note, and one entry of each dictionary kind.</summary>
     internal static (MainWindow Window, AppPaths Paths, HistoryStore History, DictionaryService Dictionary)
-        Seeded()
+        Seeded(IWindowHost? host = null)
     {
         var root = Directory.CreateTempSubdirectory("uflow-snap").FullName;
         var paths = new AppPaths(root);
@@ -45,7 +45,7 @@ public class WindowSnapshotTests
             new DictionaryEntry(DictionaryKind.Fix, "cloud code", "Claude Code"),
         ]);
         var w = new MainWindow(new SessionController(new ParakeetEngine(paths.ParakeetDir), dict, history),
-            history, dict, paths, new MemorySettingsHost());
+            history, dict, paths, new MemorySettingsHost(), host);
         return (w, paths, history, dict);
     }
 

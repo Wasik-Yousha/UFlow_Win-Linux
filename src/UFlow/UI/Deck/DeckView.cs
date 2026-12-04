@@ -67,13 +67,13 @@ public sealed class DeckView : Border
         ToolTip.SetTip(_stop, "Stop and transcribe");
 
         var grid = new Grid { ColumnSpacing = Tok.S.S8 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition(0.115, GridUnitType.Star) { MinWidth = 92 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition(0.215, GridUnitType.Star) { MinWidth = TransportWidth });
-        grid.ColumnDefinitions.Add(new ColumnDefinition(0.30, GridUnitType.Star));
-        grid.ColumnDefinitions.Add(new ColumnDefinition(0.17, GridUnitType.Star) { MinWidth = 140 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition(0.20, GridUnitType.Star) { MinWidth = 132 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition(0.11, GridUnitType.Star) { MinWidth = 102 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition(0.235, GridUnitType.Star) { MinWidth = TransportWidth });
+        grid.ColumnDefinitions.Add(new ColumnDefinition(0.315, GridUnitType.Star));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(0.175, GridUnitType.Star) { MinWidth = 140 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition(0.165, GridUnitType.Star) { MinWidth = 124 });
         Add(grid, BrandPlate(), 0);
-        Add(grid, Module("Transport", Transport()), 1);
+        Add(grid, Named(Module("Transport", Transport()), "module-transport"), 1);
         Add(grid, Module("Level", _meter, fill: true), 2);
         Add(grid, Module("Counter", Counter()), 3);
         Add(grid, MicPlate(), 4);
@@ -94,6 +94,12 @@ public sealed class DeckView : Border
 
     /// <summary>12 between the key faces, less the bezel standing out of RECORD.</summary>
     private const double KeyGap = Tok.S.S12 - TransportButton.BezelOutset;
+
+    private static Control Named(Control c, string name)
+    {
+        c.Name = name;
+        return c;
+    }
 
     private static void Add(Grid g, Control c, int column)
     {

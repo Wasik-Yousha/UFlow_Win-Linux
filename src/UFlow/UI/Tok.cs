@@ -189,7 +189,10 @@ public static class Tok
     public static class F
     {
         public static readonly FontFamily Hardware =
-            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI");
+            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI, "
+                // Linux: a narrow grotesque where there is one, so the deck's
+                // silkscreen labels keep the Mac's proportions and don't clip.
+                + "Roboto Condensed, Liberation Sans Narrow, Nimbus Sans Narrow, DejaVu Sans Condensed");
         public static readonly FontFamily Ui =
             new("Segoe UI Variable Text, Segoe UI");
     }
