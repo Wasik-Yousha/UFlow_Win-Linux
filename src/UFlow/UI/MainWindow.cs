@@ -554,7 +554,7 @@ public sealed partial class MainWindow : Window
             box.Styles.Add(new Style(x => (state.Length == 0 ? x.OfType<TextBox>() : x.OfType<TextBox>().Class(state))
                 .Template().OfType<TextBlock>().Name("PART_Watermark"))
             {
-                Setters = { new Setter(TextBlock.ForegroundProperty, Tok.C.TextTertiary) },
+                Setters = { new Setter(TextBlock.ForegroundProperty, Tok.C.TextSecondary) },
             });
             box.Styles.Add(new Style(x => (state.Length == 0 ? x.OfType<TextBox>() : x.OfType<TextBox>().Class(state)))
             {
@@ -641,14 +641,17 @@ public sealed partial class MainWindow : Window
                 Height = Tok.L.SearchHeight,
                 CornerRadius = new CornerRadius(Tok.R.Control),
                 BorderThickness = new Thickness(Tok.W.Hairline),
-                BorderBrush = Tok.Grad.Emboss,
-                Background = Tok.C.Surface,
+                BorderBrush = Brushes.Transparent,
+                Background = Brushes.Transparent,
                 Child = glyph,
             },
         };
+        // A bare glyph at rest, as in the Mac's window; a raised key under the pointer.
         b.HoverChanged += over =>
         {
-            if (b.Content is Border face) face.Background = over ? Tok.C.SurfaceRaised : Tok.C.Surface;
+            if (b.Content is not Border face) return;
+            face.Background = over ? Tok.C.SurfaceRaised : Brushes.Transparent;
+            face.BorderBrush = over ? Tok.Grad.Emboss : Brushes.Transparent;
         };
         ToolTip.SetTip(b, tip);
         return b;

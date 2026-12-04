@@ -44,7 +44,6 @@ public sealed class VuMeter : Control
 
     public VuMeter()
     {
-        ClipToBounds = true;
         _tick = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1.0 / Tok.M.NeedleRefreshHz),
@@ -98,28 +97,27 @@ public sealed class VuMeter : Control
         var face = new Rect(0, 0, b.Width, b.Height);
 
         // Face, scale, needle, glass, bezel: the stack of a physical meter.
-        using (ctx.PushClip(new RoundedRect(face, Tok.R.Panel)))
+        // Each is drawn with the face's rounded corners rather than under a
+        // clip, which leaves the square corners showing on some backends.
+        ctx.DrawRectangle(Tok.Grad.Meter, null, face, Tok.R.Panel, Tok.R.Panel);
+
+        var pivot = new Point(b.Width / 2, b.Height * 0.94);
+        var arc = Math.Min(b.Width * 0.42, b.Height * 0.72);
+        DrawScale(ctx, pivot, arc);
+        DrawLabel(ctx, "VU", new Point(pivot.X, pivot.Y - arc * 0.30), Tok.T.Hardware, Tok.C.MeterInk);
+        DrawNeedle(ctx, pivot, arc);
+
+        ctx.DrawRectangle(new LinearGradientBrush
         {
-            ctx.FillRectangle(Tok.Grad.Meter, face);
-
-            var pivot = new Point(b.Width / 2, b.Height * 0.94);
-            var arc = Math.Min(b.Width * 0.42, b.Height * 0.72);
-            DrawScale(ctx, pivot, arc);
-            DrawLabel(ctx, "VU", new Point(pivot.X, pivot.Y - arc * 0.30), Tok.T.Hardware, Tok.C.MeterInk);
-            DrawNeedle(ctx, pivot, arc);
-
-            ctx.FillRectangle(new LinearGradientBrush
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
             {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops =
-                {
-                    new GradientStop(Color.FromArgb(
-                        (byte)(Tok.C.MeterGlass.Opacity * 255), 255, 255, 255), 0),
-                    new GradientStop(Colors.Transparent, 1),
-                },
-            }, new Rect(0, 0, b.Width, 18));
-        }
+                new GradientStop(Color.FromArgb(
+                    (byte)(Tok.C.MeterGlass.Opacity * 255), 255, 255, 255), 0),
+                new GradientStop(Colors.Transparent, 1),
+            },
+        }, null, new Rect(0, 0, b.Width, 18), Tok.R.Panel, Tok.R.Panel);
         ctx.DrawRectangle(null, new Pen(Tok.C.MeterBezel, Tok.W.Hairline),
             face.Deflate(Tok.W.Hairline / 2), Tok.R.Panel, Tok.R.Panel);
     }
@@ -174,9 +172,10 @@ public sealed class VuMeter : Control
 
     private static void DrawLabel(DrawingContext ctx, string text, Point center, Tok.TypeStyle style, IBrush brush)
     {
+        // Printed ink on the face reads heavier than the deck's silkscreen.
         var ft = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
-            new Typeface(style.Condensed ? Tok.F.Hardware : Tok.F.Ui, FontStyle.Normal, style.Weight),
+            new Typeface(style.Condensed ? Tok.F.Hardware : Tok.F.Ui, FontStyle.Normal, FontWeight.SemiBold),
             style.Size, brush);
         ctx.DrawText(ft, new Point(center.X - ft.Width / 2, center.Y - ft.Height / 2));
     }
