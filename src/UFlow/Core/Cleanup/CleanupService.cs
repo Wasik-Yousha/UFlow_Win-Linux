@@ -54,7 +54,9 @@ public sealed class CleanupService : ICleanupHook, IDisposable
             if (!IsOn) return;
             Store.Refresh();
             if (CurrentModel() is not { } model || !MemoryAllows(model)) return;
-            model.Preload(WarmPrompt());
+            // The layout pass's prefix too: cold, it costs seconds on a CPU,
+            // and the first list or email would miss its budget.
+            model.Preload(WarmPrompt(), CleanupPrompts.Layout(""));
         }
         catch (Exception ex) { Log.Warn("cleanup", $"warm-up failed: {ex.GetType().Name}"); }
     }

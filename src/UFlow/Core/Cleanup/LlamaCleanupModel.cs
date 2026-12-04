@@ -89,8 +89,9 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
     /// <summary>
     /// Threads for llama.cpp. The Mac uses its performance cores (2…8). Linux on
     /// a hybrid Intel CPU lists them in /sys/devices/cpu_core/cpus: one thread
-    /// per P-core is fastest there (measured on an i7-12700H: 6 beat 8 and 12;
-    /// the E-cores hold the others back). Elsewhere half the logical CPUs (one
+    /// per P-core is fastest there (measured on an i7-12700H, 6 P + 8 E cores,
+    /// E2B, polish.json: 6 threads p50 0.84 s, 42 ms/token; 4, 8 and 10 were
+    /// slower; threads on E-cores hold the barrier up). Elsewhere half the logical CPUs (one
     /// per physical core with SMT), 2…8. UFLOW_LLM_THREADS overrides.
     /// </summary>
     public static int DefaultThreads()
@@ -127,25 +128,41 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
 
     /// <summary>
     /// Loads in the background (on key-down, while the user is still talking)
-    /// so the release doesn't wait for it. With <paramref name="warm"/>, also
-    /// evaluates that prompt's system prompt and examples into the cache.
-    /// Cheap when already loaded and warm.
+    /// so the release doesn't wait for it, then evaluates each
+    /// <paramref name="warm"/> prompt's system prompt and examples into its
+    /// cache, in order. Cheap when already loaded and warm. A warm-up never
+    /// holds up a dictation: a generation that arrives meanwhile stops it at
+    /// the next compute step (and the remaining warm-ups are skipped).
     /// </summary>
-    public void Preload(CleanupPrompt? warm = null) => Post(() =>
+    public void Preload(params CleanupPrompt[] warm) => Post(() =>
     {
         if (!Load()) return;
-        if (warm is not null) WarmPrefix(warm);
+        foreach (var w in warm) WarmPrefix(w);
         ScheduleIdleUnload();
     });
 
     /// <summary><see cref="Preload"/>, awaited. False when the file is missing or won't load.</summary>
-    public Task<bool> LoadAsync(CleanupPrompt? warm = null) => Run(() =>
+    public Task<bool> LoadAsync(params CleanupPrompt[] warm) => Run(() =>
     {
         var ok = Load();
-        if (ok && warm is not null) WarmPrefix(warm);
+        if (ok) foreach (var w in warm) WarmPrefix(w);
         if (ok) ScheduleIdleUnload();
         return ok;
     });
+
+    // A warm-up in progress, and generations waiting for the worker (which
+    // pre-empt warm-ups). The flag is only raised for a warm-up under the
+    // gate, so it can never stop the generation that follows it.
+    private readonly object _warmGate = new();
+    private bool _warming;
+    private int _waitingGenerations;
+
+    private void PreemptWarmUp()
+    {
+        Interlocked.Increment(ref _waitingGenerations);
+        lock (_warmGate)
+            if (_warming) Volatile.Write(ref *_abort, 1);
+    }
 
     /// <summary>Frees the model (Settings switch, low memory, Remove). Async.</summary>
     public void Unload()
@@ -293,7 +310,8 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
     public Task<string?> CompleteAsync(string prompt, CancellationToken ct)
     {
         if (ct.IsCancellationRequested) return Task.FromResult<string?>(null);
-        return Run(() => Within(ct, () =>
+        PreemptWarmUp();
+        return Run(() => Within(ct, waiting: true, () =>
         {
             if (!Load()) return null;
             var tokens = new List<LLamaToken>();
@@ -308,7 +326,8 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
         CancellationToken ct)
     {
         if (ct.IsCancellationRequested) return Task.FromResult<string?>(null);
-        return Run(() => Within(ct, () =>
+        PreemptWarmUp();
+        return Run(() => Within(ct, waiting: true, () =>
         {
             if (!Load()) return null;
             // Loading can take seconds: past the deadline the dictation goes out as transcribed.
@@ -321,8 +340,9 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
 
     /// <summary>Runs <paramref name="body"/> with the abort flag tied to <paramref name="ct"/>,
     /// then schedules the idle unload.</summary>
-    private string? Within(CancellationToken ct, Func<string?> body)
+    private string? Within(CancellationToken ct, bool waiting, Func<string?> body)
     {
+        if (waiting) Interlocked.Decrement(ref _waitingGenerations);
         if (_disposed) return null;
         Volatile.Write(ref *_abort, 0);
         using var reg = ct.Register(() => Volatile.Write(ref *_abort, 1));
@@ -332,8 +352,18 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
 
     private void WarmPrefix(CleanupPrompt warm)
     {
-        if (_disposed) return;
-        Volatile.Write(ref *_abort, 0);
+        lock (_warmGate)
+        {
+            if (_disposed || Volatile.Read(ref _waitingGenerations) > 0) return;
+            _warming = true;
+            Volatile.Write(ref *_abort, 0);
+        }
+        try { WarmPrefixCore(warm); }
+        finally { lock (_warmGate) _warming = false; }
+    }
+
+    private void WarmPrefixCore(CleanupPrompt warm)
+    {
         var prefix = Render(warm.System, warm.Shots, user: null);
         var slot = GetSlot(warm.System);
         var reuse = Reusable(slot, prefix);

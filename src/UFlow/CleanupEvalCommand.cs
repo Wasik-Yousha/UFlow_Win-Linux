@@ -127,7 +127,8 @@ internal static class CleanupEvalCommand
             using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(file));
             var cases = doc.RootElement.EnumerateArray().ToList();
             // Warm this mode's prompt prefix, as the app does on key-down.
-            await model.LoadAsync(polish ? CleanupPrompts.Polish("") : CleanupPrompts.Pass1(""));
+            if (polish) await model.LoadAsync(CleanupPrompts.Polish(""));
+            else await model.LoadAsync(CleanupPrompts.Pass1(""), CleanupPrompts.Layout(""));
             Console.WriteLine($"\n== {name} ({cases.Count} cases, {(polish ? "polish" : "conservative + layout")})");
             foreach (var c in cases)
             {
