@@ -36,6 +36,11 @@ public sealed class KeyboardHook : IKeyboardSource
         var up = new List<UKey>();
         foreach (var k in keys)
         {
+            // Only modifiers can be checked. The other key a chord holds is
+            // the one this hook swallows, and a swallowed key never reaches
+            // the async key state: GetAsyncKeyState calls it up while it is
+            // held, so a hold-mode Ctrl+Space or F9 stopped within 100 ms.
+            if (!UKeys.IsModifier(k)) continue;
             var vk = VirtualKeys.FromUKey(k);
             if (vk == 0) continue;
             if ((NativeMethods.GetAsyncKeyState(vk) & 0x8000) == 0) up.Add(k);
