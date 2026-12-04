@@ -43,6 +43,26 @@ public sealed class KeyboardHook : IKeyboardSource
         return up;
     }
 
+    /// <summary>
+    /// Windows opens the Start menu when Win is let go, and an app's menu bar
+    /// when Alt is, if no other key came in between. Holding Win or Alt to
+    /// dictate (or a chord whose key was swallowed) looks exactly like that,
+    /// and the menu would then take the paste. Tapping an unassigned key
+    /// (vkE8, AutoHotkey's menu mask) while they're down prevents it.
+    /// Off the hook thread: SendInput is not something to do inside the hook.
+    /// </summary>
+    public void ChordEngaged()
+    {
+        if (!IsDown(0xA4) && !IsDown(0xA5) && !IsDown(0x5B) && !IsDown(0x5C)) return; // L/R Alt, L/R Win
+        ThreadPool.UnsafeQueueUserWorkItem(_ =>
+        {
+            try { if (!NativeMethods.SendMenuMask()) Log.Warn("hook", "menu mask not sent"); }
+            catch (Exception ex) { Log.Warn("hook", $"menu mask failed: {ex.GetType().Name}"); }
+        }, null);
+
+        static bool IsDown(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;
+    }
+
     private void Start()
     {
         if (_started) return;
@@ -107,7 +127,13 @@ public sealed class KeyboardHook : IKeyboardSource
                 bool injected = (s.Flags & NativeMethods.LlkhfInjected) != 0;
                 int vk = unchecked((int)s.VkCode);
 
-                var key = VirtualKeys.ToUKey(vk, (s.Flags & NativeMethods.LlkhfExtended) != 0);
+                // AltGr on European layouts arrives as a Left Ctrl that Windows
+                // makes up (scan code 0x21D) plus Right Alt. Left out, so AltGr
+                // isn't taken for Ctrl+Alt (Ctrl+Alt+V re-paste would eat
+                // AltGr+V, which types @ on a Hungarian keyboard) or a Ctrl hold.
+                var key = VirtualKeys.IsAltGrCtrl(vk, s.ScanCode)
+                    ? UKey.None
+                    : VirtualKeys.ToUKey(vk, (s.Flags & NativeMethods.LlkhfExtended) != 0);
                 var action = key == UKey.None || _onKey is null
                     ? HookAction.PassThrough
                     : _onKey(key, isDown, injected);

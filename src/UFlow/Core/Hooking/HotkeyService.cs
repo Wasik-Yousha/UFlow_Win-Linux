@@ -29,6 +29,7 @@ public sealed class HotkeyService : IDisposable
         {
             _signals.Writer.TryWrite((byte)s);
             UpdatePoller();
+            if (s is HotkeySignal.Start or HotkeySignal.Toggle) _source.ChordEngaged();
         };
         _machine.HoldTimerRequested += gen =>
             _ = Task.Delay(HotkeyMachine.HoldDelay).ContinueWith(_ =>

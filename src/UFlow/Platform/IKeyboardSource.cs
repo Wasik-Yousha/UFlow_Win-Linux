@@ -22,4 +22,9 @@ public interface IKeyboardSource : IDisposable
     /// <summary>Of <paramref name="keys"/>, the ones the hardware says are up
     /// right now; null when the platform can't tell.</summary>
     IReadOnlyCollection<UKey>? PhysicallyUp(IReadOnlyCollection<UKey> keys);
+
+    /// <summary>A dictation just started (or toggled) from the keyboard while
+    /// the chord is held. Called under the hotkey lock: must return fast.
+    /// Windows uses it to keep the Alt or Win release from opening a menu.</summary>
+    void ChordEngaged() { }
 }
