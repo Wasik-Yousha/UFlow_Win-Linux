@@ -124,10 +124,10 @@ public sealed class TrayService : IDisposable
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage($"UFlow · {message}"));
     }
 
-    public void ShowAlreadyRunningNotice()
+    public void ShowAlreadyRunningNotice(string hotkey)
     {
         Dispatcher.UIThread.Post(() =>
-            _toast?.ShowMessage("UFlow is already running — press Right-Ctrl + Y to dictate."));
+            _toast?.ShowMessage($"UFlow is already running — hold {hotkey} to dictate."));
     }
 
     /// <summary>
@@ -135,10 +135,10 @@ public sealed class TrayService : IDisposable
     /// agent is alive, since a tray-only app otherwise looks like "nothing
     /// happened". Still non-activating; auto-dismisses.
     /// </summary>
-    public void ShowWelcome()
+    public void ShowWelcome(string hotkey)
     {
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage(
-            "UFlow is running — press Right-Ctrl + Y anywhere to dictate.\n" +
+            $"UFlow is running — hold {hotkey} anywhere to dictate.\n" +
             "First launch downloads the speech model quietly (see tray tooltip)."));
     }
 

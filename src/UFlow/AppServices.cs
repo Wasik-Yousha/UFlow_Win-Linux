@@ -210,11 +210,13 @@ public sealed class AppServices : ISettingsHost, IWindowHost, ILanguageHost, IDi
         catch (Exception ex) { Log.Error("app", $"tray attach failed (continuing): {ex.GetType().Name}: {ex.Message}"); }
 
         if (!Instance.IsPrimary)
-            _tray.ShowAlreadyRunningNotice();
+            _tray.ShowAlreadyRunningNotice(_settings.EffectiveHotkey.DisplayName);
+        // Opening UFlow again (menu, launcher, `uflow`) brings the window up,
+        // as on the Mac; with audio files it transcribes them instead.
         Instance.WatchShowRequests(files =>
         {
             if (files.Count > 0) Dispatcher.UIThread.Post(async () => await TranscribeFilesAsync(files));
-            else _tray.ShowAlreadyRunningNotice();
+            else ShowWindow();
         });
 
         _session.AttachToHotkey(_hotkey);
@@ -229,7 +231,11 @@ public sealed class AppServices : ISettingsHost, IWindowHost, ILanguageHost, IDi
         if (opened.Count > 0)
             Dispatcher.UIThread.Post(async () => await TranscribeFilesAsync(opened));
         else if (!isAutostart)
-            _tray.ShowWelcome();
+        {
+            // A manual launch opens the window, like opening the Mac app.
+            ShowWindow();
+            _tray.ShowWelcome(_settings.EffectiveHotkey.DisplayName);
+        }
 
         // HUD follows session phases; mic levels marshal to the UI thread.
         try
