@@ -381,11 +381,6 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
             slot.Cached.AddRange(prefix);
             Log.Info("llm", $"warmed {prefix.Count - reuse} prompt tokens in {clock.ElapsedMilliseconds} ms");
         }
-        else
-        {
-            slot.Context.MemoryClear(true);
-            slot.Cached.Clear();
-        }
     }
 
     /// <summary>Evaluates <paramref name="prompt"/> (reusing the cached prefix) and decodes
@@ -406,13 +401,7 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
         if (!Restart(slot, reuse)) reuse = 0;
         slot.Cached.RemoveRange(reuse, slot.Cached.Count - reuse);
 
-        if (!Evaluate(slot, prompt, reuse))
-        {
-            // Half-evaluated state is unknown: reuse none of it.
-            slot.Context.MemoryClear(true);
-            slot.Cached.Clear();
-            return null;
-        }
+        if (!Evaluate(slot, prompt, reuse)) return null;
         slot.Cached.Clear();
         slot.Cached.AddRange(prompt);
         var promptMs = started.Elapsed.TotalMilliseconds;
@@ -434,10 +423,11 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
             if (n > 0) bytes.AddRange(piece[..Math.Min(n, piece.Length)].ToArray());
             batch.Clear();
             batch.Add(token, slot.Cached.Count, (LLamaSeqId)0, true);
-            if (slot.Context.Decode(batch) != DecodeResult.Ok)
+            var rc = slot.Context.Decode(batch);
+            if (rc != DecodeResult.Ok)
             {
-                slot.Context.MemoryClear(true);   // state unknown: reuse none of it
-                slot.Cached.Clear();
+                // Aborted: llama.cpp dropped just this token, and Cached already lacks it.
+                if (rc != DecodeResult.ComputeAborted) KeepEvaluated(slot, slot.Cached, aborted: false);
                 break;
             }
             slot.Cached.Add(token);
@@ -485,7 +475,9 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
         return true;
     }
 
-    /// <summary>Evaluates tokens [start..] at positions start…, logits for the last only.</summary>
+    /// <summary>Evaluates tokens [start..] at positions start…, logits for the last only.
+    /// The cache must hold exactly tokens [..start). On failure the slot is left holding
+    /// what llama.cpp kept, so the next call still reuses it.</summary>
     private bool Evaluate(Slot slot, List<LLamaToken> tokens, int start)
     {
         var batch = new LLamaBatch();
@@ -498,10 +490,27 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
             if (rc != DecodeResult.Ok)
             {
                 if (rc != DecodeResult.ComputeAborted) Log.Warn("llm", $"prompt evaluation failed ({rc})");
+                KeepEvaluated(slot, tokens, rc == DecodeResult.ComputeAborted);
                 return false;
             }
         }
         return true;
+    }
+
+    /// <summary>After an aborted evaluation llama.cpp keeps the micro-batches it finished
+    /// and drops the rest (llama.h, llama_decode), so the cache still matches the start of
+    /// <paramref name="tokens"/>. Keeping it matters: a timed-out dictation or a preempted
+    /// warm-up would otherwise throw the system prompt away, and the next dictation would
+    /// spend seconds re-reading it, time out too, and throw it away again. Any other
+    /// failure leaves the state unknown, so nothing is reused.</summary>
+    private static void KeepEvaluated(Slot slot, List<LLamaToken> tokens, bool aborted)
+    {
+        int held = aborted
+            ? Math.Clamp((int)slot.Context.MemorySequenceMaxPosition((LLamaSeqId)0) + 1, 0, tokens.Count)
+            : 0;
+        Restart(slot, held);
+        slot.Cached.Clear();
+        slot.Cached.AddRange(tokens.GetRange(0, held));
     }
 
     private static LLamaToken Greedy(SafeLLamaContextHandle context)
