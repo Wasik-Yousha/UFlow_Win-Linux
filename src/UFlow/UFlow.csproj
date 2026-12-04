@@ -55,6 +55,8 @@
       <_UFlowWhisperKeep Include="@(_UFlowWhisperNative)" Condition="$([System.String]::Copy(';$(_UFlowWhisperRids);').Contains(';$([System.String]::Copy('%(_UFlowWhisperNative.TargetPath)').Split('/')[1]);'))" />
       <None Remove="@(_UFlowWhisperNative)" />
       <None Include="@(_UFlowWhisperKeep)" ExcludeFromSingleFile="false" />
+      <!-- The macOS Metal shader the runtime package also drops next to the app. -->
+      <None Remove="@(None)" Condition="'%(None.Extension)' == '.metal' And $([System.String]::Copy('%(None.FullPath)').Contains('whisper.net.runtime'))" />
     </ItemGroup>
   </Target>
 
