@@ -26,6 +26,9 @@ public sealed class TrayService : IDisposable
     private NativeMenuItem? _updateItem;
 
     public event Action? VoiceNoteRequested;
+
+    /// <summary>Tray → Language (<see cref="LanguageMenu"/>); set before <see cref="Attach"/>.</summary>
+    public NativeMenuItem? LanguageItem { get; set; }
     private Action? _installUpdate;
 
     /// <summary>A newer version is out: menu item + one notice, like the Mac.</summary>
@@ -64,6 +67,7 @@ public sealed class TrayService : IDisposable
         var pasteLast = new NativeMenuItem("Paste Last Dictation (Ctrl+Alt+V)");
         pasteLast.Click += (_, _) => _ = _session.RepasteLastAsync();
         menu.Items.Add(pasteLast);
+        if (LanguageItem is not null) menu.Items.Add(LanguageItem);
         var check = new NativeMenuItem("Check state");
         check.Click += (_, _) => ShowStatus();
         menu.Items.Add(check);

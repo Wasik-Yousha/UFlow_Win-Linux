@@ -89,12 +89,6 @@ public sealed class LanguageTranscriber : IDisposable
             await _english.EnsureReadyAsync(ct);
             return new Result(await _english.DecodeAsync(samples, ct), ["english"]);
         }
-        // The silence gate: near-silence is exactly where Whisper invents text.
-        if (!AudioGate.WorthTranscribing(samples, ignoring))
-        {
-            Log.Info("bangla", "too short or silent — nothing to transcribe");
-            return new Result("", ["silent"]);
-        }
         var pieces = samples.Length > WhisperModels.MaxPiece.TotalSeconds * AudioGate.Rate
             ? PauseCutter.Split(samples, WhisperModels.MaxPiece)
             : [(0, samples.Length)];
@@ -104,14 +98,15 @@ public sealed class LanguageTranscriber : IDisposable
             ct.ThrowIfCancellationRequested();
             var slice = samples[start..end];
             if (pieces.Count > 1 && AudioGate.AudibleSeconds(slice) < AudioGate.MinimumAudiblePieceSeconds) continue;
-            var (text, how) = await RoutePieceAsync(slice, mode, ct);
+            var (text, how) = await RoutePieceAsync(slice, mode, pieces.Count == 1 ? ignoring : null, ct);
             trace.Add(how);
             if (!string.IsNullOrWhiteSpace(text)) parts.Add(text.Trim());
         }
         return new Result(string.Join(' ', parts), trace);
     }
 
-    private async Task<(string Text, string How)> RoutePieceAsync(float[] piece, LanguageMode mode, CancellationToken ct)
+    private async Task<(string Text, string How)> RoutePieceAsync(float[] piece, LanguageMode mode,
+        IReadOnlyList<(int Start, int End)>? ignoring, CancellationToken ct)
     {
         var whisper = EngineFor(mode)!;
         // Load the Bangla model while Parakeet decodes, so a Bangla sentence
@@ -133,11 +128,21 @@ public sealed class LanguageTranscriber : IDisposable
         }
         var unheard = AudioGate.UnheardSpeechSeconds(piece, english.Spans);
         var verdict = LanguageRouter.Judge(mode, english, unheard);
-        var conf = english.Confidence is { } c ? c.ToString("F2") : "-";
+        var conf = (english.Confidence is { } c ? c.ToString("F2") : "-") + $" unheard={unheard:F2}"
+                   + (english.Words.Take(english.Words.Count - 1).FirstOrDefault(w => w.Confidence < LanguageRouter.DoubtfulWord) is { Text: { } d } ? $" doubtful={d}" : "");
         if (verdict == EnglishVerdict.English)
         {
             Log.Info("bangla", $"routed to English (stand-in confidence {conf}, unheard {unheard:F2} s)");
             return (english.Text, $"english conf={conf}");
+        }
+
+        // The silence gate guards Whisper only (as on the Mac): near-silence is
+        // exactly where it invents text ("Thank you", or words from the click).
+        if (!AudioGate.WorthTranscribing(piece, ignoring))
+        {
+            Log.Info("bangla", "too short or silent for Whisper");
+            var nothing = LanguageRouter.Route(mode, "", english);
+            return (nothing, $"silent→{(nothing.Length > 0 ? "english" : "nothing")} conf={conf}");
         }
 
         using var decode = CancellationTokenSource.CreateLinkedTokenSource(ct);

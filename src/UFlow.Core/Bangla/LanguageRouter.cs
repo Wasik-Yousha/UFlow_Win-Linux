@@ -86,7 +86,10 @@ public static class LanguageRouter
             for (var i = 0; i < tokens.Count; i++)
             {
                 var t = timestamps[i];
-                var d = durations is not null && i < durations.Count ? durations[i] : 0.08f;
+                // sherpa-onnx's C# Durations can hold garbage; a token lasts < 2 s.
+                var d = durations is not null && i < durations.Count && float.IsFinite(durations[i]) && durations[i] is > 0 and < 2
+                    ? durations[i] : 0.08f;
+                if (!float.IsFinite(t) || t < 0) continue;
                 var newWord = tokens[i].StartsWith(' ') || start is null;
                 if (newWord && start is { } s) spans.Add(new WordSpan(s, end, 1));
                 if (newWord) start = t;

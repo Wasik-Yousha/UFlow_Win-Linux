@@ -3,6 +3,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using UFlow.Core;
 using UFlow.Core.Audio;
+using UFlow.Core.Bangla;
 using UFlow.Core.Hooking;
 using UFlow.Core.Injection;
 using UFlow.Core.Speech;
@@ -18,7 +19,7 @@ namespace UFlow;
 /// Kept as a plain class (no DI framework) on purpose — the dependency graph
 /// is small and explicit.
 /// </summary>
-public sealed class AppServices : ISettingsHost, IDisposable
+public sealed class AppServices : ISettingsHost, ILanguageHost, IDisposable
 {
     private readonly App _app;
     private readonly AppPaths _paths;
@@ -32,6 +33,14 @@ public sealed class AppServices : ISettingsHost, IDisposable
     private readonly TrayService _tray;
     private readonly HudWindow _hud;
     private MainWindow? _window; // built lazily: the agent must run windowless
+    private readonly LanguageTranscriber _languages;
+    private readonly Action _refreshLanguageMenu;
+    private CancellationTokenSource? _languageDownload;
+
+    /// <summary>The HUD's mode caption (the Mac's REC-lamp label: "EN",
+    /// "Banglish", "বাংলা"…), set at each recording. Wired to
+    /// <c>HudWindow.SetModeLabel</c> where the HUD has it.</summary>
+    public static Action<string?>? HudModeLabel { get; set; }
     private readonly CancellationTokenSource _lifetimeCts = new();
 
     public AppServices(App app, SingleInstance instance)
@@ -61,9 +70,28 @@ public sealed class AppServices : ISettingsHost, IDisposable
             FormatForApp = _settings.FormatForApp,
         };
         _session.KeepRecordings = () => _settings.KeepRecordings;
+        // Bangla / Banglish (Settings → Language, tray → Language).
+        _languages = new LanguageTranscriber(_engine, LanguageTranscriber.ModelDir(_paths));
+        _session.Languages = _languages;
+        _session.Language = () => _settings.Language;
+        _session.ChunkBanglaWhileTalking = () => _settings.ChunkBanglaWhileTalking;
+        _session.ModelNeeded += mode => DownloadModel(mode);
+        foreach (var kind in new[] { WhisperModelKind.Bangla, WhisperModelKind.CodeSwitch })
+        {
+            var engine = _languages.Engine(kind);
+            engine.StateChanged += _ => RaiseLanguageModelChanged();
+            engine.DownloadProgress += p =>
+            {
+                RaiseLanguageModelChanged();
+                if (_languages.EngineFor(_settings.Language) == engine) _session.ReportDownloadProgress(p.Percent);
+            };
+        }
         _hotkey = new HotkeyService(PlatformServices.CreateKeyboardSource(),
             _settings.EffectiveHotkey, _settings.HotkeyMode);
         _tray = new TrayService(_session, quit: () => Quit(), openWindow: ShowWindow);
+        (_tray.LanguageItem, _refreshLanguageMenu) = UFlow.UI.Tray.LanguageMenu.Build(
+            () => _settings.Language,
+            mode => Dispatcher.UIThread.Post(() => UpdateSettings(x => x with { Language = mode })));
 
         Instance = instance;
     }
@@ -139,6 +167,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
             _updater.SetEnabled(_settings.CheckForUpdates);
         if (old.OpenAtLogin != _settings.OpenAtLogin)
             LoginItem.Set(_settings.OpenAtLogin);
+        if (old.Language != _settings.Language) LanguageChanged(old.Language, _settings.Language);
         if (old.Appearance != _settings.Appearance)
         {
             ApplyAppearance();
@@ -188,6 +217,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
                 {
                     case DictationPhase.Recording:
                         _hud.ShowForRecording(_session.RecordingStartedAt ?? DateTimeOffset.UtcNow);
+                        try { HudModeLabel?.Invoke(_settings.Language.ShortLabel()); } catch { }
                         break;
                     case DictationPhase.Transcribing:
                         _hud.ShowTranscribing();
@@ -208,6 +238,9 @@ public sealed class AppServices : ISettingsHost, IDisposable
         _updater.SetEnabled(_settings.CheckForUpdates);
 
         _ = PreflightModelAsync();
+        // A Bangla mode chosen earlier whose model never finished: carry on.
+        if (_settings.Language.UsesWhisper() && !_languages.IsInstalled(_settings.Language))
+            DownloadModel(_settings.Language);
     }
 
     /// <summary>
@@ -298,6 +331,56 @@ public sealed class AppServices : ISettingsHost, IDisposable
         }
     }
 
+    // ---- Language modes ------------------------------------------------------
+
+    LanguageTranscriber? ILanguageHost.Languages => _languages;
+
+    public event Action? LanguageModelChanged;
+
+    private void RaiseLanguageModelChanged()
+    {
+        try { LanguageModelChanged?.Invoke(); } catch (Exception ex) { Log.Warn("bangla", $"model-state handler: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>A new mode: free the old model now (unless shared), and fetch
+    /// the new one's right away, as the Mac does when the mode is picked.</summary>
+    private void LanguageChanged(LanguageMode old, LanguageMode now)
+    {
+        Log.Info("bangla", $"language {old} -> {now}");
+        _languages.ModeChanged(old, now);
+        _refreshLanguageMenu();
+        if (now.UsesWhisper() && !_languages.IsInstalled(now)) DownloadModel(now);
+    }
+
+    /// <summary>Downloads (resumable) and verifies the mode's model in the
+    /// background; progress shows in Settings → Language and the tray tooltip.</summary>
+    public void DownloadModel(LanguageMode mode)
+    {
+        if (_languages.EngineFor(mode) is not { } engine || engine.ModelOnDisk()) return;
+        if (engine.State == UFlow.Core.Speech.EngineState.Downloading) return;
+        engine.ResetFailure();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
+        Interlocked.Exchange(ref _languageDownload, cts)?.Cancel();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                Log.Info("bangla", $"downloading {engine.Model.FileName}");
+                await engine.InstallAsync(cts.Token);
+                _tray.ShowMessage($"The {mode.Label()} model is ready. Hold your shortcut and talk.");
+            }
+            catch (OperationCanceledException) { Log.Info("bangla", "model download cancelled"); }
+            catch (Exception ex)
+            {
+                Log.Warn("bangla", $"model download failed: {ex.GetType().Name}");
+                _tray.ShowMessage($"Couldn't download the {mode.Label()} model: {ex.Message}");
+            }
+            finally { RaiseLanguageModelChanged(); }
+        });
+    }
+
+    public void CancelModelDownload() => Interlocked.Exchange(ref _languageDownload, null)?.Cancel();
+
     public void Quit()
     {
         Log.Info("app", "quit requested");
@@ -307,6 +390,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
             _hotkey.Dispose();
             _updater.Dispose();
             _session.Dispose();
+            _languages.Dispose();
             _engine.Dispose();
             _tray.Dispose();
             Dispatcher.UIThread.Post(() =>

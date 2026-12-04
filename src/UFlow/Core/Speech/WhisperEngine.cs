@@ -60,7 +60,19 @@ public sealed class WhisperEngine : IDisposable
     public static int Threads { get; } =
         int.TryParse(Environment.GetEnvironmentVariable("UFLOW_WHISPER_THREADS"), out var t) && t > 0
             ? t
-            : Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+            : Math.Clamp(Environment.ProcessorCount / 2, 2, 10);
+
+    /// <summary>
+    /// Encode only as much of Whisper's 30 s window as the audio fills (plus
+    /// ~1.3 s), instead of 30 s of padding: on a CPU the encoder is most of a
+    /// short dictation's decode. <c>UFLOW_WHISPER_AUDIO_CTX=0</c> turns it off.
+    /// </summary>
+    public static bool TrimAudioContext { get; } = Environment.GetEnvironmentVariable("UFLOW_WHISPER_AUDIO_CTX") != "0";
+
+    /// <summary>Encoder positions for <paramref name="samples"/> of 16 kHz audio
+    /// (50 per second; 1500 = the full 30 s window).</summary>
+    public static int AudioContextFor(int samples) =>
+        Math.Min(1500, (int)Math.Ceiling(samples / 16000.0 * 50) + 64);
 
     /// <summary>Freed after this long unused; sooner on small-memory machines (the Mac's rule).</summary>
     private static readonly TimeSpan IdleUnload =
@@ -199,20 +211,29 @@ public sealed class WhisperEngine : IDisposable
     /// </summary>
     private static void DisableTimestamps(WhisperProcessor processor)
     {
+        if (!SetParam(processor, "NoTimestamps", (byte)1))
+            Log.Warn("whisper", "no_timestamps not settable on this Whisper.net; decoding with timestamps");
+    }
+
+    /// <summary>Sets one field of the processor's native whisper_full_params
+    /// (Whisper.net 1.9.1 builds them once, in the processor's constructor).</summary>
+    private static bool SetParam(WhisperProcessor processor, string name, object value)
+    {
         try
         {
             var field = typeof(WhisperProcessor).GetField("whisperParams", BindingFlags.Instance | BindingFlags.NonPublic);
             var boxed = field?.GetValue(processor);
-            var flag = boxed?.GetType().GetField("NoTimestamps", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (field is null || boxed is null || flag is null)
-            {
-                Log.Warn("whisper", "no_timestamps not settable on this Whisper.net; decoding with timestamps");
-                return;
-            }
-            flag.SetValue(boxed, (byte)1);
+            var flag = boxed?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (field is null || boxed is null || flag is null) return false;
+            flag.SetValue(boxed, value);
             field.SetValue(processor, boxed);
+            return true;
         }
-        catch (Exception ex) { Log.Warn("whisper", $"no_timestamps: {ex.GetType().Name}"); }
+        catch (Exception ex)
+        {
+            Log.Warn("whisper", $"param {name}: {ex.GetType().Name}");
+            return false;
+        }
     }
 
     /// <summary>Raw output of one decode, before filtering (for the CLI and tests).</summary>
@@ -232,6 +253,7 @@ public sealed class WhisperEngine : IDisposable
         {
             LoadLocked();
             var processor = _processor!;
+            if (TrimAudioContext) SetParam(processor, "AudioContextSize", AudioContextFor(samples.Length));
             var sw = Stopwatch.StartNew();
             var text = new System.Text.StringBuilder();
             float noSpeech = 0;
@@ -268,7 +290,8 @@ public sealed class WhisperEngine : IDisposable
             try
             {
                 if (_processor is null) return;
-                _processor.Dispose(); _processor = null;
+                // A cancelled decode can still be finishing inside whisper.cpp.
+                await _processor.DisposeAsync(); _processor = null;
                 _factory?.Dispose(); _factory = null;
                 if (State == EngineState.Ready) SetState(EngineState.Initializing);
                 Log.Info("whisper", $"{Model.Kind}: unloaded ({why})");
@@ -288,8 +311,16 @@ public sealed class WhisperEngine : IDisposable
     public void Dispose()
     {
         _idleTimer?.Dispose();
-        _processor?.Dispose();
-        _factory?.Dispose();
+        try
+        {
+            // Waits for a cancelled decode still inside whisper.cpp to notice
+            // the abort; disposing under it would crash the process on exit.
+            _processor?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(10));
+            _factory?.Dispose();
+        }
+        catch (Exception ex) { Log.Warn("whisper", $"dispose: {ex.GetType().Name}"); }
+        _processor = null;
+        _factory = null;
     }
 
     /// <summary>SHA-256 of a file, lower-case hex.</summary>
