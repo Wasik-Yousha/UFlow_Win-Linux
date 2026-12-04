@@ -28,6 +28,16 @@ public static class Tok
     public static WindowIcon AppIcon { get; } = new(
         AssetLoader.Open(new Uri("avares://UFlow/Assets/icon.png")));
 
+    /// <summary>The logo mark on the deck's right-hand plate (the Mac's LogoMark).</summary>
+    public static Avalonia.Media.Imaging.Bitmap LogoMark => _logoMark ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/LogoMark.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _logoMark;
+
+    /// <summary>The embossed "UFlow" badge on the deck's brand plate.</summary>
+    public static Avalonia.Media.Imaging.Bitmap NamePlate => _namePlate ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/NamePlate.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _namePlate;
+
     private static Color Rgb(uint rgb) =>
         Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
 
@@ -145,6 +155,19 @@ public static class Tok
         /// well or a pressed key reads as sunk.</summary>
         public static IBrush EmbossInset => Vertical(C.ChassisEdgeLo, C.ChassisEdgeHi);
         public static IBrush Record => Vertical(C.RecordTop, C.RecordBottom);
+        /// <summary>The VU face: full colour at the top, fading to 82%.</summary>
+        public static IBrush Meter => new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+            EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(((SolidColorBrush)C.MeterFace).Color, 0),
+                new GradientStop(Color.FromArgb((byte)(0.82 * 255),
+                    ((SolidColorBrush)C.MeterFace).Color.R, ((SolidColorBrush)C.MeterFace).Color.G,
+                    ((SolidColorBrush)C.MeterFace).Color.B), 1),
+            },
+        };
         public static IBrush Stop => Vertical(C.StopTop, C.StopBottom);
     }
 
@@ -207,6 +230,26 @@ public static class Tok
     /// <summary>Shadows and glows (the Mac's Tok.Sh).</summary>
     public static class Sh
     {
+        private static BoxShadows Drop(double opacity, double blur, double y)
+        {
+            var c = Dyn(0x2B2018, 0x000000);
+            return new BoxShadows(new BoxShadow
+            {
+                Blur = blur,
+                OffsetY = y,
+                Color = Color.FromArgb((byte)(opacity * 255), c.R, c.G, c.B),
+            });
+        }
+
+        /// <summary>List rows and cards.</summary>
+        public static BoxShadows Card => Drop(0.06, 2, 1);
+        /// <summary>A raised hardware key at rest.</summary>
+        public static BoxShadows Raised => Drop(0.22, 4, 2);
+        /// <summary>The chassis dropping onto the screen area.</summary>
+        public static BoxShadows Deck => Drop(0.18, 10, 3);
+        /// <summary>Menus and sheets.</summary>
+        public static BoxShadows Popover => Drop(0.25, 20, 6);
+
         public const double LedGlowRadius = 6;
         public const double LedGlowOpacity = 0.55;
 
@@ -279,6 +322,12 @@ public static class Tok
         public const double FooterHeight = 34;
         public const double RowMinHeight = 44;
         public const double LogoMarkSize = 72;
+        /// <summary>The round speakers either side of the deck.</summary>
+        public const double SpeakerDiameter = 268;
+        /// <summary>The badge carries its own margin; this shifts it left to compensate.</summary>
+        public const double NamePlateNudge = -8;
+        /// <summary>Window content inset left and right: room for the speakers to show.</summary>
+        public const double SideInset = 72;
 
         // The floating recorder bar shown while dictating into another app.
         public const double HudWidth = 276;
