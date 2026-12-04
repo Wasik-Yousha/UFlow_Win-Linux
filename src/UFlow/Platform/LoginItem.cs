@@ -64,7 +64,7 @@ public static class LoginItem
         if (enabled)
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
-            key.SetValue(ValueName, $"\"{Executable}\" --autostart", RegistryValueKind.String);
+            key.SetValue(ValueName, WindowsCommand, RegistryValueKind.String);
             Log.Info("login", "enabled");
         }
         else
@@ -101,5 +101,21 @@ public static class LoginItem
     public static void Apply(bool wanted)
     {
         if (IsEnabled() != wanted) Set(wanted);
+        // Windows: UFlow.exe moved (out of Downloads, say) since the entry was
+        // written. Point it at this copy, or nothing starts at login.
+        else if (wanted && OperatingSystem.IsWindows() && !WindowsEntryIsThisCopy()) Set(true);
     }
+
+    private static bool WindowsEntryIsThisCopy()
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
+            return string.Equals(key?.GetValue(ValueName) as string, WindowsCommand, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return true; }
+    }
+
+    private static string WindowsCommand => $"\"{Executable}\" --autostart";
 }

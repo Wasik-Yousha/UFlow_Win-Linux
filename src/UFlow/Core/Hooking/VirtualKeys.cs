@@ -6,6 +6,11 @@ namespace UFlow.Core.Hooking;
 /// reports sided modifier codes (VK_LCONTROL / VK_RCONTROL …) directly.</summary>
 internal static class VirtualKeys
 {
+    /// <summary>The Left Ctrl event Windows synthesizes in front of AltGr
+    /// (Right Alt on layouts that have AltGr): its scan code carries 0x200.</summary>
+    public static bool IsAltGrCtrl(int vk, uint scanCode) =>
+        (vk == 0xA2 || vk == 0x11) && scanCode == 0x21D;
+
     public static UKey ToUKey(int vk, bool extended) => vk switch
     {
         0xA2 => UKey.LeftCtrl, 0xA3 => UKey.RightCtrl,
