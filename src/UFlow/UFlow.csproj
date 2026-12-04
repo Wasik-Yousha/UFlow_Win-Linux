@@ -46,6 +46,9 @@
          above (that one becomes the exe's PE resource; this one is loaded
          via avares:// so Window.Icon can use it without a loose file). -->
     <AvaloniaResource Include="..\..\Assets\icons\UFlow-256.png" Link="Assets\icon.png" />
+    <!-- The deck's logo mark and nameplate badge, downscaled from the Mac's. -->
+    <AvaloniaResource Include="..\..\Assets\LOGO\LogoMark-256.png" Link="Assets\LogoMark.png" />
+    <AvaloniaResource Include="..\..\Assets\LOGO\NamePlate-300.png" Link="Assets\NamePlate.png" />
   </ItemGroup>
 
 </Project>

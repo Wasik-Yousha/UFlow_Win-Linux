@@ -13,18 +13,22 @@ namespace UFlow.UI.Deck;
 ///
 /// Attack/release live in <see cref="Tok.M"/> as calibration knobs, because
 /// "feels right" is decided by ear against a real microphone, not derived.
+///
+/// The face is the Mac's: a ±52° sweep with 33 ticks (a major every fourth),
+/// the printed numerals, a heavier red arc past 0, "VU", and a needle that
+/// overshoots the scale slightly, under a glass sheen.
 /// </summary>
 public sealed class VuMeter : Control
 {
-    // The printed scale: -20 .. +3, with the red zone starting at 0.
-    private static readonly (double Db, string? Label)[] Ticks =
+    /// <summary>The printed numerals and where they sit along the sweep (0..1).</summary>
+    private static readonly (string Label, double At)[] Marks =
     {
-        (-20, "-20"), (-15, null), (-10, "10"), (-7, "7"), (-5, "5"),
-        (-3, "3"), (-1, null), (0, "0"), (1, null), (2, "3"), (3, null),
+        ("-20", 0.00), ("10", 0.16), ("7", 0.28), ("5", 0.38),
+        ("3", 0.48), ("1", 0.58), ("0", 0.66), ("3", 0.82), ("+", 0.97),
     };
 
-    private const double MinDb = -20, MaxDb = 3;
-    private const double SweepDegrees = 100; // total needle travel
+    private const double RedZone = 0.66;
+    private const double SweepDegrees = 52; // each side of centre
 
     private readonly DispatcherTimer _tick;
     private double _target;   // 0..1, most recent level
@@ -46,6 +50,14 @@ public sealed class VuMeter : Control
     /// <summary>Needle falls back to rest when recording stops.</summary>
     public void Rest() => _target = 0;
 
+    /// <summary>Puts the needle straight at a level, skipping the ballistics:
+    /// for still images (the Mac's snapshot preview level).</summary>
+    public void Snap(float level)
+    {
+        _target = _needle = Math.Clamp(level, 0, 1);
+        InvalidateVisual();
+    }
+
     private void Step()
     {
         // One-pole filter per direction: snap up, sag down.
@@ -62,95 +74,113 @@ public sealed class VuMeter : Control
         InvalidateVisual();
     }
 
-    /// <summary>Maps a 0..1 level onto the printed dB scale position 0..1.</summary>
-    private static double LevelToScale(double level)
+    /// <summary>
+    /// Maps the capture's 0..1 level onto the sweep exactly as the Mac does:
+    /// the needle reads the chunk's RMS in dBFS, -50 dB at the left stop and
+    /// 0 dBFS at the right. The capture backends report <c>min(1, rms × 4)</c>,
+    /// so the RMS is a quarter of the level.
+    /// </summary>
+    public static double LevelToScale(double level)
     {
-        var db = level <= 0.0001 ? MinDb : 20 * Math.Log10(level);
-        return Math.Clamp((db - MinDb) / (MaxDb - MinDb), 0, 1);
+        if (level <= 0) return 0;
+        const double floorDb = -50;
+        var rmsDb = 20 * Math.Log10(level / CaptureGain);
+        return Math.Clamp((rmsDb - floorDb) / -floorDb, 0, 1);
     }
 
-    private static double ScaleToAngle(double scale) =>
-        (-SweepDegrees / 2 + scale * SweepDegrees) * Math.PI / 180;
+    /// <summary>The headroom gain the capture applies before reporting a level.</summary>
+    private const double CaptureGain = 4.0;
 
     public override void Render(DrawingContext ctx)
     {
         var b = Bounds;
         if (b.Width < 20 || b.Height < 20) return;
-
-        // Meter face, then bezel, then the printed scale, then the needle,
-        // then the glass sheen — the same stack as a physical meter.
         var face = new Rect(0, 0, b.Width, b.Height);
-        ctx.DrawRectangle(Tok.C.MeterFace, new Pen(Tok.C.MeterBezel, Tok.W.Hairline),
-            face, Tok.R.Panel, Tok.R.Panel);
 
-        // Pivot sits below the face so the arc fills the upper area.
+        // Face, scale, needle, glass, bezel: the stack of a physical meter.
+        // Each is drawn with the face's rounded corners rather than under a
+        // clip, which leaves the square corners showing on some backends.
+        // Face and bezel share one rounded outline, so the face's edge never
+        // shows outside the bezel at the corners.
+        var rim = face.Deflate(Tok.W.Hairline / 2);
+        var rimRadius = Tok.R.Panel - Tok.W.Hairline / 2;
+        ctx.DrawRectangle(Tok.Grad.Meter, null, rim, rimRadius, rimRadius);
+
         var pivot = new Point(b.Width / 2, b.Height * 0.94);
-        var radius = Math.Min(b.Width * 0.42, b.Height * 0.72);
+        var arc = Math.Min(b.Width * 0.42, b.Height * 0.72);
+        DrawScale(ctx, pivot, arc);
+        DrawLabel(ctx, "VU", new Point(pivot.X, pivot.Y - arc * 0.30), Tok.T.Hardware, Tok.C.MeterInk);
+        DrawNeedle(ctx, pivot, arc);
 
-        DrawScale(ctx, pivot, radius);
-        DrawNeedle(ctx, pivot, radius);
-
-        // "VU" is printed on the face, below the arc.
-        DrawLabel(ctx, "VU", new Point(b.Width / 2, b.Height * 0.70), 10, FontWeight.Medium);
-
-        // Glass sheen across the top third.
-        ctx.FillRectangle(Tok.C.MeterGlass, new Rect(0, 0, b.Width, b.Height * 0.34));
+        ctx.DrawRectangle(new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb(
+                    (byte)(Tok.C.MeterGlass.Opacity * 255), 255, 255, 255), 0),
+                new GradientStop(Colors.Transparent, 1),
+            },
+        }, null, new Rect(0, 0, b.Width, 18), Tok.R.Panel, Tok.R.Panel);
+        ctx.DrawRectangle(null, new Pen(Tok.C.MeterBezel, Tok.W.Hairline), rim, rimRadius, rimRadius);
     }
 
-    private static void DrawScale(DrawingContext ctx, Point pivot, double radius)
+    private static Point PointOn(Point pivot, double radius, double t)
     {
-        var inkPen = new Pen(Tok.C.MeterInk, Tok.W.MeterTick);
-        var dangerPen = new Pen(Tok.C.MeterDanger, Tok.W.MeterTick);
+        var degrees = -SweepDegrees + t * SweepDegrees * 2;
+        var a = (degrees - 90) * Math.PI / 180;
+        return new Point(pivot.X + Math.Cos(a) * radius, pivot.Y + Math.Sin(a) * radius);
+    }
 
-        // The arc itself, drawn as a run of short chords: cheaper than an arc
-        // geometry and indistinguishable at this size.
-        const int steps = 96;
-        for (var i = 0; i < steps; i++)
+    private static void DrawScale(DrawingContext ctx, Point pivot, double arc)
+    {
+        // Dense minor ticks, a major every fourth.
+        for (var i = 0; i <= 32; i++)
         {
-            var s0 = i / (double)steps;
-            var s1 = (i + 1) / (double)steps;
-            var db = MinDb + s0 * (MaxDb - MinDb);
-            var pen = db >= 0 ? dangerPen : inkPen;
-            ctx.DrawLine(pen, PointOn(pivot, radius, s0), PointOn(pivot, radius, s1));
+            var t = i / 32.0;
+            var major = i % 4 == 0;
+            var pen = new Pen(t > RedZone ? Tok.C.MeterDanger : Tok.C.MeterInk,
+                major ? 1.4 : Tok.W.MeterTick);
+            ctx.DrawLine(pen, PointOn(pivot, arc, t), PointOn(pivot, arc - (major ? 11 : 7), t));
         }
 
-        foreach (var (db, label) in Ticks)
+        // The arc itself, heavier and red past 0. Short chords: cheaper than an
+        // arc geometry and indistinguishable at this size.
+        DrawArc(ctx, pivot, arc, 0, RedZone, new Pen(Tok.C.MeterInk, 1.2));
+        DrawArc(ctx, pivot, arc, RedZone, 1, new Pen(Tok.C.MeterDanger, 2.5));
+
+        foreach (var (label, t) in Marks)
+            DrawLabel(ctx, label, PointOn(pivot, arc - 22, t), Tok.T.HardwareSm,
+                t > RedZone ? Tok.C.MeterDanger : Tok.C.MeterInk);
+    }
+
+    private static void DrawArc(DrawingContext ctx, Point pivot, double arc, double from, double to, Pen pen)
+    {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
         {
-            var scale = (db - MinDb) / (MaxDb - MinDb);
-            var pen = db >= 0 ? dangerPen : inkPen;
-            var outer = PointOn(pivot, radius, scale);
-            var inner = PointOn(pivot, radius - (label is null ? 5 : 9), scale);
-            ctx.DrawLine(pen, inner, outer);
-
-            if (label is null) continue;
-            var at = PointOn(pivot, radius - 20, scale);
-            DrawLabel(ctx, label, at, 9, FontWeight.Medium,
-                db >= 0 ? Tok.C.MeterDanger : Tok.C.MeterInk);
+            g.BeginFigure(PointOn(pivot, arc, from), false);
+            for (var t = from + 0.01; t < to; t += 0.01) g.LineTo(PointOn(pivot, arc, t));
+            g.LineTo(PointOn(pivot, arc, to));
+            g.EndFigure(false);
         }
+        ctx.DrawGeometry(null, pen, geometry);
     }
 
-    private void DrawNeedle(DrawingContext ctx, Point pivot, double radius)
+    private void DrawNeedle(DrawingContext ctx, Point pivot, double arc)
     {
-        var scale = LevelToScale(_needle);
-        var tip = PointOn(pivot, radius - 2, scale);
-        ctx.DrawLine(new Pen(Tok.C.MeterInk, Tok.W.MeterNeedle), pivot, tip);
-        // Pivot cap.
-        ctx.DrawEllipse(Tok.C.MeterInk, null, pivot, 3, 3);
+        var tip = PointOn(pivot, arc + 6, LevelToScale(_needle));
+        ctx.DrawLine(new Pen(Tok.C.MeterInk, Tok.W.MeterNeedle) { LineCap = PenLineCap.Round }, pivot, tip);
     }
 
-    private static Point PointOn(Point pivot, double radius, double scale)
+    private static void DrawLabel(DrawingContext ctx, string text, Point center, Tok.TypeStyle style, IBrush brush)
     {
-        var a = ScaleToAngle(scale);
-        return new Point(pivot.X + radius * Math.Sin(a), pivot.Y - radius * Math.Cos(a));
-    }
-
-    private static void DrawLabel(DrawingContext ctx, string text, Point center,
-        double size, FontWeight weight, IBrush? brush = null)
-    {
+        // Printed ink on the face reads heavier than the deck's silkscreen.
         var ft = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
-            new Typeface(Tok.F.Hardware, FontStyle.Normal, weight),
-            size, brush ?? Tok.C.MeterInk);
+            new Typeface(style.Condensed ? Tok.F.Hardware : Tok.F.Ui, FontStyle.Normal, FontWeight.SemiBold),
+            style.Size, brush);
         ctx.DrawText(ft, new Point(center.X - ft.Width / 2, center.Y - ft.Height / 2));
     }
 

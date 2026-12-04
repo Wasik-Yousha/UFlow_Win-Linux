@@ -18,7 +18,7 @@ namespace UFlow;
 /// Kept as a plain class (no DI framework) on purpose — the dependency graph
 /// is small and explicit.
 /// </summary>
-public sealed class AppServices : ISettingsHost, IDisposable
+public sealed class AppServices : ISettingsHost, IWindowHost, IDisposable
 {
     private readonly App _app;
     private readonly AppPaths _paths;
@@ -126,6 +126,21 @@ public sealed class AppServices : ISettingsHost, IDisposable
     /// <summary>One-click update; quits once the new copy has been started.</summary>
     public void InstallUpdate() => _ = _updater.InstallAsync(Quit);
 
+    // The main window's update strip reads the updater through IWindowHost.
+    string? IWindowHost.AvailableUpdate => _updater.Available;
+
+    event Action<string>? IWindowHost.UpdateAvailable
+    {
+        add => _updater.UpdateAvailable += value;
+        remove => _updater.UpdateAvailable -= value;
+    }
+
+    event Action<string>? IWindowHost.UpdateStatus
+    {
+        add => _updater.Status += value;
+        remove => _updater.Status -= value;
+    }
+
     /// <summary>Saves a settings change and applies what it affects right away.</summary>
     public void UpdateSettings(Func<Settings, Settings> change)
     {
@@ -222,7 +237,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
         {
             if (_window is null)
             {
-                _window = new MainWindow(_session, _history, _dictionary, _paths, this);
+                _window = new MainWindow(_session, _history, _dictionary, _paths, this, this);
                 prepare?.Invoke(_window);
             }
             _window.Reveal();

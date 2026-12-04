@@ -28,6 +28,16 @@ public static class Tok
     public static WindowIcon AppIcon { get; } = new(
         AssetLoader.Open(new Uri("avares://UFlow/Assets/icon.png")));
 
+    /// <summary>The logo mark on the deck's right-hand plate (the Mac's LogoMark).</summary>
+    public static Avalonia.Media.Imaging.Bitmap LogoMark => _logoMark ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/LogoMark.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _logoMark;
+
+    /// <summary>The embossed "UFlow" badge on the deck's brand plate.</summary>
+    public static Avalonia.Media.Imaging.Bitmap NamePlate => _namePlate ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/NamePlate.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _namePlate;
+
     private static Color Rgb(uint rgb) =>
         Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
 
@@ -199,8 +209,9 @@ public static class Tok
     {
         public static readonly FontFamily Hardware =
             new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI, "
-                // Linux: the condensed faces the common distributions ship.
-                + "Roboto Condensed, Ubuntu Condensed, DejaVu Sans Condensed, Liberation Sans Narrow");
+                // Linux: a narrow grotesque where there is one, so the deck's
+                // silkscreen labels keep the Mac's proportions and don't clip.
+                + "Roboto Condensed, Ubuntu Condensed, Liberation Sans Narrow, Nimbus Sans Narrow, DejaVu Sans Condensed");
         public static readonly FontFamily Ui =
             new("Segoe UI Variable Text, Segoe UI");
     }
@@ -248,6 +259,8 @@ public static class Tok
             {
                 Color = Color, Blur = Radius, OffsetX = X, OffsetY = Y,
             });
+
+            public static implicit operator BoxShadows(Style? s) => s is null ? default : s.ToBoxShadows();
         }
 
         private static Color Ink(double opacity)
@@ -347,6 +360,12 @@ public static class Tok
         public const double FooterHeight = 34;
         public const double RowMinHeight = 44;
         public const double LogoMarkSize = 72;
+        /// <summary>The round speakers either side of the deck.</summary>
+        public const double SpeakerDiameter = 268;
+        /// <summary>The badge carries its own margin; this shifts it left to compensate.</summary>
+        public const double NamePlateNudge = -8;
+        /// <summary>Window content inset left and right: room for the speakers to show.</summary>
+        public const double SideInset = 72;
 
         // The floating recorder bar shown while dictating into another app.
         /// <summary>Room for the language caption beside a full MM:SS readout.
