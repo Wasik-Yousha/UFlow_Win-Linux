@@ -198,7 +198,9 @@ public static class Tok
     public static class F
     {
         public static readonly FontFamily Hardware =
-            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI");
+            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI, "
+                // Linux: the condensed faces the common distributions ship.
+                + "Roboto Condensed, Ubuntu Condensed, DejaVu Sans Condensed, Liberation Sans Narrow");
         public static readonly FontFamily Ui =
             new("Segoe UI Variable Text, Segoe UI");
     }

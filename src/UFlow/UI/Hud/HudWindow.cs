@@ -26,7 +26,8 @@ namespace UFlow.UI.Hud;
 ///    so it never activates on click and never appears in Alt-Tab.
 ///  - X11 (and XWayland under GNOME): _NET_WM_WINDOW_TYPE_UTILITY, which
 ///    Mutter does not focus on map, plus Topmost and no taskbar entry.
-///  - Content is not hit-testable.
+///  - Clicks pass through: content is not hit-testable, and on X11 the
+///    window has an empty input shape (the Mac's ignoresMouseEvents).
 ///
 /// Placement: bottom-centre of the work area of the screen the foreground
 /// window (Windows) or the pointer is on, 32 DIP above the taskbar or dock.
@@ -71,6 +72,7 @@ public sealed class HudWindow : Window
     private int _shownSeconds = -1;
     private int _hideGeneration;
     private bool _hiding;
+    private bool _clickThrough;
 
     public HudWindow()
     {
@@ -180,6 +182,8 @@ public sealed class HudWindow : Window
     public void ShowTranscribing()
     {
         if (!IsVisible) return;
+        // A repeat call keeps the sweep where it is.
+        if (_phase != Phase.Transcribing) _scanStartedAt = Now();
         _phase = Phase.Transcribing;
         _tick.Stop();
         ResolveTheme();
@@ -187,7 +191,6 @@ public sealed class HudWindow : Window
         Grid.SetColumnSpan(_well, 2);
         ApplyCaption();
         SetLamp(false);
-        _scanStartedAt = Now();
         UpdateScan();
         _scan.Start();
         Present();
@@ -221,7 +224,7 @@ public sealed class HudWindow : Window
     public void PushLevel(float level01)
     {
         if (_phase != Phase.Recording || !IsVisible) return;
-        _well.Push(ToMeterScale(level01), Now());
+        _well.Push(level01, Now());
     }
 
     /// <summary>
@@ -493,7 +496,7 @@ public sealed class HudWindow : Window
             }
             // X11/XWayland: other clients' windows (and, under Wayland, the
             // focused app) are not visible to us, so the pointer decides.
-            return X11Pointer.Query() is { } pointer ? Screens.ScreenFromPoint(pointer) : null;
+            return X11Hud.QueryPointer() is { } pointer ? Screens.ScreenFromPoint(pointer) : null;
         }
         catch (Exception ex)
         {
@@ -509,7 +512,14 @@ public sealed class HudWindow : Window
     /// </summary>
     private void ApplyNonActivatingStyles()
     {
-        if (!OperatingSystem.IsWindows()) return; // X11: utility type + ShowActivated=false
+        if (!OperatingSystem.IsWindows())
+        {
+            // X11: utility type + ShowActivated=false, and no input region,
+            // so a click goes to the window underneath and never focuses this.
+            if (!_clickThrough && TryGetPlatformHandle() is { HandleDescriptor: "XID" } x)
+                _clickThrough = X11Hud.MakeClickThrough(x.Handle);
+            return;
+        }
         try
         {
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
@@ -549,9 +559,23 @@ internal sealed class HudWell : Control
     /// over Tok.M.Press.</summary>
     private static readonly SplineEasing EaseOut = new(0, 0, 0.58, 1);
 
+    /// <summary>
+    /// How often a new bar enters. The Mac pushes one per audio buffer and
+    /// eases it in over 70 ms, which only reads as intended when buffers come
+    /// further apart than that; macOS input taps deliver about 100 ms each.
+    /// The capture here reports every ~33 ms, so three reports make a bar
+    /// (their RMS combined, as one longer buffer would be) and the reports in
+    /// between drive the ease. The trace then scrolls at the Mac's pace and
+    /// still repaints no more often than levels arrive.
+    /// </summary>
+    internal const double BarInterval = 0.1;
+
     private readonly double[] _target = new double[Count];
     private readonly double[] _shown = new double[Count];
-    private DateTimeOffset _lastPush;
+    private readonly double[] _from = new double[Count];
+    private DateTimeOffset _barAt;
+    private double _power;
+    private int _samples;
 
     private IBrush _face = Brushes.Transparent, _sheen = Brushes.Transparent;
     private IBrush _ink = Brushes.Black, _danger = Brushes.Red;
@@ -572,27 +596,44 @@ internal sealed class HudWell : Control
     {
         Array.Clear(_target);
         Array.Clear(_shown);
-        _lastPush = now;
+        Array.Clear(_from);
+        _barAt = now;
+        _power = 0;
+        _samples = 0;
         InvalidateVisual();
     }
 
     /// <summary>
-    /// Shifts one level (0..1) in at the right. Each bar slot then eases from
-    /// what it showed toward its new value along the Mac's 70 ms ease-out,
-    /// evaluated once, at the moment of the push: the next push lands before
-    /// the curve would finish, so this is all the animation the trace needs
-    /// and it costs no frames of its own.
+    /// Takes one capture level (linear, 0..1). Once a bar's worth has come in,
+    /// shifts that bar in at the right; every bar slot then eases from what it
+    /// showed to its new value along the Mac's 70 ms ease-out, advanced by
+    /// each later report.
     /// </summary>
-    public void Push(double level, DateTimeOffset now)
+    public void Push(float level, DateTimeOffset now)
     {
-        Array.Copy(_target, 1, _target, 0, Count - 1);
-        _target[Count - 1] = Math.Clamp(level, 0, 1);
-        var dt = (now - _lastPush).TotalSeconds;
-        _lastPush = now;
-        var k = EaseOut.Ease(Math.Clamp(dt / Tok.M.Press, 0, 1));
+        _power += (double)level * level;
+        _samples++;
+        if ((now - _barAt).TotalSeconds >= BarInterval - 0.005)
+        {
+            Array.Copy(_shown, _from, Count);
+            Array.Copy(_target, 1, _target, 0, Count - 1);
+            _target[Count - 1] = HudWindow.ToMeterScale((float)Math.Sqrt(_power / _samples));
+            _power = 0;
+            _samples = 0;
+            _barAt = now;
+            // The bar has landed: show the start of its ease straight away.
+        }
+
+        var k = EaseOut.Ease(Math.Clamp((now - _barAt).TotalSeconds / Tok.M.Press, 0, 1));
+        var changed = false;
         for (var i = 0; i < Count; i++)
-            _shown[i] += (_target[i] - _shown[i]) * k;
-        InvalidateVisual();
+        {
+            var v = _from[i] + (_target[i] - _from[i]) * k;
+            if (Math.Abs(v - _shown[i]) < 1e-4) continue;
+            _shown[i] = v;
+            changed = true;
+        }
+        if (changed) InvalidateVisual();
     }
 
     /// <summary>Shows these levels as they are (the transcribing sweep).</summary>

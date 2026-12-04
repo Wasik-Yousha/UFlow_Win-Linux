@@ -29,7 +29,7 @@ public class HudRenderTests
         Tok.IsDark = dark;
         HudWindow.AnimateFades = false;
         var start = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-        // 01:22 into the take, on a lit half of the lamp's blink.
+        // The counter reads 01:22 and the lamp is on a lit half of its blink.
         var now = start.AddSeconds(82.6);
         var hud = new HudWindow { Now = () => now };
         hud.SetModeLabel(state switch
@@ -41,13 +41,18 @@ public class HudRenderTests
         hud.ShowForRecording(start);
 
         // The Mac's own snapshot trace (0.2 + 0.6·|sin(i/3)| on its dB scale),
-        // fed as the linear levels the capture reports, 33 ms apart.
+        // fed as the linear levels the capture reports: three reports 34 ms
+        // apart per bar, then one more to let the last bar's ease finish.
+        float Linear(int i) =>
+            (float)(4 * Math.Pow(10, ((0.2 + 0.6 * Math.Abs(Math.Sin(i / 3.0))) * 50 - 50) / 20));
         for (var i = 0; i < Tok.L.HudBarCount; i++)
-        {
-            now = now.AddMilliseconds(33);
-            var shown = 0.2 + 0.6 * Math.Abs(Math.Sin(i / 3.0));
-            hud.PushLevel((float)(4 * Math.Pow(10, (shown * 50 - 50) / 20)));
-        }
+            for (var r = 0; r < 3; r++)
+            {
+                now = now.AddMilliseconds(34);
+                hud.PushLevel(Linear(i));
+            }
+        now = now.AddMilliseconds(70);
+        hud.PushLevel(Linear(Tok.L.HudBarCount));
 
         if (state == State.Transcribing)
         {
