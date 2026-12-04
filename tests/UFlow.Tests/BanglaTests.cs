@@ -133,6 +133,20 @@ public class LanguageRoutingTests
     }
 
     [Fact]
+    public void TwoNonWordsInASureSentenceGetAMixedCheckButOneNameDoesNot()
+    {
+        // Bangla Parakeet turned into sound-alike non-words, inside English.
+        var mixed = En("Please send me the full quarterly sales report and the budget Kalke Shokale before the big meeting with the client okay.");
+        Assert.Equal(EnglishVerdict.CheckMixed, LanguageRouter.Judge(LanguageMode.Bangla, mixed, 0));
+        // Shorter, the Bangla pulls the mean under the bar: straight to Whisper.
+        var shorter = En("Send the report Kalke Shokale okay.");
+        Assert.Equal(EnglishVerdict.Whisper, LanguageRouter.Judge(LanguageMode.Bangla, shorter, 0));
+        // A name is a non-word too, but alone it is just English.
+        var named = En("The hospital in Sintra followed protocol for infection control.");
+        Assert.Equal(EnglishVerdict.English, LanguageRouter.Judge(LanguageMode.Bangla, named, 0));
+    }
+
+    [Fact]
     public void ShortEnglishRepliesGoToTheEnglishModelButBanglaLookAlikesDoNot()
     {
         Assert.Equal(EnglishVerdict.English, LanguageRouter.Judge(LanguageMode.Banglish, En("Got it."), 0));

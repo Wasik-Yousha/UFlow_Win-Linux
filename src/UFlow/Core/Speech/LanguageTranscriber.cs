@@ -27,11 +27,18 @@ public sealed class LanguageTranscriber : IDisposable
     private readonly ParakeetEngine _english;
     private readonly Dictionary<WhisperModelKind, WhisperEngine> _whisper = new();
 
-    /// <summary>How long a sure-English dictation with signs of Bangla waits for
-    /// Whisper's opinion before Parakeet's text goes out (Mac: 2.5 s on a GPU).
-    /// <c>UFLOW_MIXED_WAIT_MS</c> overrides.</summary>
+    /// <summary>
+    /// How long a sure-English dictation with signs of Bangla waits for
+    /// Whisper's opinion before Parakeet's text goes out. The Mac gives Whisper
+    /// 2.5 s on a GPU and cancels it after. Here the wait is unbounded by
+    /// default: cancelling does not reliably stop whisper.cpp mid-encoder on a
+    /// CPU (measured: a decode cancelled at 1 s ran on to completion), so an
+    /// abandoned decode would only make the next dictation queue behind it.
+    /// <c>UFLOW_MIXED_WAIT_MS</c> sets a cap.
+    /// </summary>
     public static TimeSpan MixedCheckWait { get; } =
-        TimeSpan.FromMilliseconds(int.TryParse(Environment.GetEnvironmentVariable("UFLOW_MIXED_WAIT_MS"), out var ms) && ms >= 0 ? ms : 4000);
+        int.TryParse(Environment.GetEnvironmentVariable("UFLOW_MIXED_WAIT_MS"), out var ms) && ms >= 0
+            ? TimeSpan.FromMilliseconds(ms) : Timeout.InfiniteTimeSpan;
 
     public LanguageTranscriber(ParakeetEngine english, string whisperDir)
     {

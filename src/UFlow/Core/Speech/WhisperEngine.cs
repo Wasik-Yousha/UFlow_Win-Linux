@@ -30,6 +30,20 @@ public sealed class WhisperEngine : IDisposable
     private readonly SemaphoreSlim _install = new(1, 1);
     private WhisperFactory? _factory;
     private WhisperProcessor? _processor;
+
+    /// <summary>
+    /// The Mac's slow-machine rule: a beam-search model (the code-switch one)
+    /// drops to greedy for good once two real dictations in a row decode
+    /// slower than 0.3× their length. Greedy is ~25% faster on this CPU; the
+    /// Mac measured code-mixed WER unchanged and pure Bangla ~0.7 points worse.
+    /// <c>UFLOW_WHISPER_GREEDY=1</c> starts greedy.
+    /// </summary>
+    private bool _greedy = Environment.GetEnvironmentVariable("UFLOW_WHISPER_GREEDY") == "1";
+    private int _slowDecodes;
+    private const double SlowRealTimeFactor = 0.3;
+
+    /// <summary>Decoding greedily (beam search dropped on a slow machine).</summary>
+    public bool Greedy => _greedy || Model.BeamSize <= 1;
     private Timer? _idleTimer;
 
     public WhisperEngine(WhisperModelInfo model, string modelDir)
@@ -196,7 +210,7 @@ public sealed class WhisperEngine : IDisposable
             .WithTemperature(0)
             .WithTemperatureInc(0)          // no retries: never more accurate, much slower worst case
             .WithLogProbThreshold(-1.25f);  // with no-speech, drops silent segments
-        builder = Model.BeamSize > 1
+        builder = !Greedy
             ? builder.WithBeamSearchSamplingStrategy(s => ((BeamSearchSamplingStrategyBuilder)s).WithBeamSize(Model.BeamSize))
             : builder.WithGreedySamplingStrategy(s => ((GreedySamplingStrategyBuilder)s).WithBestOf(1));
         var processor = builder.Build();
@@ -265,7 +279,21 @@ public sealed class WhisperEngine : IDisposable
             ct.ThrowIfCancellationRequested();
             var raw = text.ToString().Trim();
             var ms = sw.ElapsedMilliseconds;
-            Log.Info("whisper", $"{Model.Kind}: decode {ms} ms for {samples.Length / 16} ms of audio");
+            Log.Info("whisper", $"{Model.Kind}: decode {ms} ms for {samples.Length / 16} ms of audio{(Greedy ? " (greedy)" : "")}");
+            // Clips under 3 s are dominated by the fixed encoder pass; only
+            // longer ones say anything about this machine's speed.
+            var audioMs = samples.Length / 16;
+            if (!Greedy && audioMs >= 3000)
+            {
+                _slowDecodes = ms > audioMs * SlowRealTimeFactor ? _slowDecodes + 1 : 0;
+                if (_slowDecodes >= 2)
+                {
+                    _greedy = true;
+                    Log.Info("whisper", $"{Model.Kind}: slow on this machine — switching to greedy decoding");
+                    await _processor!.DisposeAsync();
+                    _processor = BuildProcessor(_factory!);
+                }
+            }
             return new Decoded(WhisperOutputFilter.Apply(raw, "", noSpeech), raw, noSpeech, ms);
         }
         finally

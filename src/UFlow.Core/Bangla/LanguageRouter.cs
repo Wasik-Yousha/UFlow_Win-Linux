@@ -69,6 +69,15 @@ public static class LanguageRouter
     /// <summary>A word less sure than this before the last one suggests Bangla
     /// turned into English (Mac: 0.70).</summary>
     public const double DoubtfulWord = 0.70;
+    /// <summary>
+    /// Doubtful words (before the last) that send a sure-English sentence to
+    /// the mixed check. The Mac uses one; with the word-list stand-in every name
+    /// and product name is "doubtful" ("Sintra", "Kubernetes"), and on a CPU the
+    /// check costs a full Whisper decode, so it takes two — Bangla dropped into
+    /// an English sentence is rarely a single word ("kalke shokale").
+    /// </summary>
+    public const int DoubtfulWordsForMixedCheck = 2;
+
     /// <summary>This much speech with no English word over it means the English
     /// model dropped something — usually Bangla (Mac: 0.35 s).</summary>
     public const double UnheardSpeech = 0.35;
@@ -141,7 +150,7 @@ public static class LanguageRouter
             // Sure — about the words it understood. Bangla inside an English
             // sentence it drops or turns into English, and the rest keeps the
             // confidence high: only on signs of that does Whisper get a say.
-            var doubtful = english.Words.Take(english.Words.Count - 1).Any(w => w.Confidence < DoubtfulWord)
+            var doubtful = english.Words.Take(english.Words.Count - 1).Count(w => w.Confidence < DoubtfulWord) >= DoubtfulWordsForMixedCheck
                            || unheardSeconds >= UnheardSpeech;
             return doubtful ? EnglishVerdict.CheckMixed : EnglishVerdict.English;
         }
