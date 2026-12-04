@@ -45,6 +45,11 @@ public sealed record TextContext
     /// missing-space fix still applies.
     /// </summary>
     public Func<string, bool>? IsOrdinaryWord { get; init; }
+
+    /// <summary>English + Banglish mode: Bangla script is romanized
+    /// (<see cref="Bangla.BanglaRomanizer"/>) after the clean-up steps, which work
+    /// best on Bangla script, and before the dictionary. Off by default.</summary>
+    public bool Romanize { get; init; }
 }
 
 /// <summary>The outcome of <see cref="TextPipeline.Process(string, CorrectionEngine.Ruleset, TextContext)"/>.</summary>
@@ -75,7 +80,7 @@ public static class TextPipeline
     /// <item>(Mac only, not ported: the on-device LLM clean-up.)</item>
     /// <item><see cref="PunctuationTidy"/> — always, and before the dictionary, so it never
     /// rewrites a shortcut's text.</item>
-    /// <item>(Mac only, not ported: Banglish romanization.)</item>
+    /// <item>If <see cref="TextContext.Romanize"/>: <see cref="Bangla.BanglaRomanizer"/> (English + Banglish).</item>
     /// <item><see cref="FillerFilter"/> — always (the Mac has no switch for it), so the
     /// dictionary sees the words the user meant.</item>
     /// <item>The dictionary: terms, fixes and voice shortcuts in <b>one</b>
@@ -134,6 +139,7 @@ public static class TextPipeline
     {
         // SpeechEngine.finish (after the clean-up model)
         text = PunctuationTidy.Apply(text);
+        if (context.Romanize) text = Bangla.BanglaRomanizer.Apply(text);
 
         // AppState, after the engine hands the transcript over.
         var (corrected, corrections) = correct(FillerFilter.Apply(text));

@@ -55,6 +55,15 @@ public sealed record Settings
     /// <summary>Start UFlow when you log in (on by default, like the Mac).</summary>
     public bool OpenAtLogin { get; init; } = true;
 
+    /// <summary>What the user speaks (Settings → Language, tray → Language).
+    /// English by default, so nothing changes for existing users.</summary>
+    public Bangla.LanguageMode Language { get; init; } = Bangla.LanguageMode.English;
+
+    /// <summary>"Transcribe long Bangla while I talk": after 10 s, Bangla is
+    /// transcribed at each pause while the user keeps talking. On by default,
+    /// like the Mac.</summary>
+    public bool ChunkBanglaWhileTalking { get; init; } = true;
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
