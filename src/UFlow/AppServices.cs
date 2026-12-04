@@ -173,7 +173,7 @@ public sealed class AppServices : ISettingsHost, IDisposable
 
         // Manual launch? Confirm life to the user (autostart stays silent).
         var isAutostart = App.StartupArgs.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
-        var opened = Program.AudioArgs(App.StartupArgs);
+        var opened = UFlow.Platform.OpenWith.AudioArgs(App.StartupArgs);
         if (opened.Count > 0)
             Dispatcher.UIThread.Post(async () => await TranscribeFilesAsync(opened));
         else if (!isAutostart)

@@ -32,4 +32,14 @@ public static class OpenWith
         }
         catch (Exception ex) { Log.Warn("openwith", $"register failed: {ex.GetType().Name}"); }
     }
+
+    /// <summary>Audio files UFlow was opened with ("Open with UFlow" on a
+    /// voice note, or a file dropped on the program): full paths.</summary>
+    public static IReadOnlyList<string> AudioArgs(IEnumerable<string> args) => args
+        .Where(a => !a.StartsWith("--"))
+        .Select(a => a.StartsWith("file://") ? new Uri(a).LocalPath : a)
+        .Where(UFlow.Core.Audio.AudioFileDecoder.IsAudioFile)
+        .Select(Path.GetFullPath)
+        .Where(File.Exists)
+        .ToList();
 }
