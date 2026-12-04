@@ -43,7 +43,7 @@ internal static class SystemMemory
             foreach (var line in File.ReadLines("/proc/meminfo"))
             {
                 if (!line.StartsWith(key + ":", StringComparison.Ordinal)) continue;
-                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 return parts.Length >= 2 && ulong.TryParse(parts[1], out var kb) ? kb : null;
             }
         }
@@ -62,7 +62,7 @@ internal static class SystemMemory
             ulong anon = 0, file = 0;
             foreach (var line in File.ReadLines("/proc/self/status"))
             {
-                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length < 2 || !ulong.TryParse(parts[1], out var kb)) continue;
                 if (parts[0] == "RssAnon:") anon = kb * 1024;
                 else if (parts[0] == "RssFile:") file = kb * 1024;

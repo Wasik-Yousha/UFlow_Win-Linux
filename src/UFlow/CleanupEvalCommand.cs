@@ -35,7 +35,7 @@ internal static class CleanupEvalCommand
     };
 
     private sealed record Row(string File, string Kind, string Said, string Want, string Out, string Grade,
-        string Outcome, double Ms, double BudgetMs, int PromptTokens, int ReusedTokens, int Generated);
+        string Outcome, double Ms, double BudgetMs, int PromptTokens, int ReusedTokens, int Generated, double PromptMs, double GenerateMs);
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -150,7 +150,7 @@ internal static class CleanupEvalCommand
                 var grade = polish ? CleanupEvalGrader.Polish(said, want, output) : CleanupEvalGrader.Guard(said, want, output);
                 var st = model.LastStats;
                 rows.Add(new Row(name, kind, said, want, output, grade, result.Outcome.ToString(), ms,
-                    budget.TotalMilliseconds, st.PromptTokens, st.ReusedTokens, st.GeneratedTokens));
+                    budget.TotalMilliseconds, st.PromptTokens, st.ReusedTokens, st.GeneratedTokens, st.PromptMs, st.GenerateMs));
                 if (grade == "WRONG" || result.Outcome is CleanupOutcome.NoAnswer or CleanupOutcome.ModelFailed)
                 {
                     Console.WriteLine($"  [{grade}/{result.Outcome}] {kind} ({ms:F0} ms)");
@@ -173,6 +173,12 @@ internal static class CleanupEvalCommand
                               + $"max {times[^1]:F0} ms; within the app's budget: {ran.Count(r => r.Ms <= r.BudgetMs)}/{ran.Count}");
             var perToken = ran.Where(r => r.Generated > 0).Select(r => r.Ms / Math.Max(1, r.Generated)).OrderBy(x => x).ToList();
             if (perToken.Count > 0) Console.WriteLine($"  per generated token (whole call): p50 {Pct(perToken, 0.5):F0} ms");
+            // Last model call of each case (the layout pass when there was one).
+            var gen = ran.Where(r => r.Generated > 0).Select(r => r.GenerateMs / r.Generated).OrderBy(x => x).ToList();
+            var evalNew = ran.Where(r => r.PromptTokens > r.ReusedTokens)
+                .Select(r => r.PromptMs / (r.PromptTokens - r.ReusedTokens)).OrderBy(x => x).ToList();
+            if (gen.Count > 0 && evalNew.Count > 0)
+                Console.WriteLine($"  decode p50 {Pct(gen, 0.5):F1} ms/token; prompt eval p50 {Pct(evalNew, 0.5):F1} ms per new token");
         }
         var rss = SystemMemory.ProcessResident();
         Console.WriteLine($"memory: {(rss is { } r ? $"RssAnon {Mb(r.Anon)}, RssFile {Mb(r.File)} (mapped weights)" : "n/a")}; "

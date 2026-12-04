@@ -42,6 +42,7 @@ public sealed class CleanupModelStore : IDisposable
     private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
 
     private readonly HttpClient _http;
+    private readonly IReadOnlyList<CleanupModelInfo> _all;
     private readonly Func<string, long?> _freeSpace;
     private readonly object _gate = new();
     private CancellationTokenSource? _downloadCts;
@@ -51,16 +52,25 @@ public sealed class CleanupModelStore : IDisposable
 
     public CleanupModelStore(string directory, ulong physicalMemory, string? chosenId = null,
         HttpMessageHandler? handler = null, Func<string, long?>? freeSpace = null)
+        : this(directory, CleanupModels.All, CleanupModels.ChoicesForMemory(physicalMemory), chosenId, handler, freeSpace)
+    {
+    }
+
+    /// <summary>With a given model set (tests use small fake files).</summary>
+    internal CleanupModelStore(string directory, IReadOnlyList<CleanupModelInfo> all,
+        IReadOnlyList<CleanupModelInfo> choices, string? chosenId, HttpMessageHandler? handler,
+        Func<string, long?>? freeSpace)
     {
         Directory = directory;
-        Choices = CleanupModels.ChoicesForMemory(physicalMemory);
+        _all = all;
+        Choices = choices;
         Model = CleanupModels.ById(chosenId) is { } stored && Choices.Contains(stored) ? stored : Choices[0];
         _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = Timeout.InfiniteTimeSpan;   // a stall timeout guards each read instead
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("UFlow");
         _freeSpace = freeSpace ?? FreeSpace;
         _phase = IsInstalled(Model) ? new CleanupPhase.Ready() : new CleanupPhase.NotDownloaded();
-        _active = CleanupModels.ActiveModel(Model, IsInstalled);
+        _active = FindActive();
     }
 
     /// <summary>models/ under the app's data folder.</summary>
@@ -90,6 +100,10 @@ public sealed class CleanupModelStore : IDisposable
 
     /// <summary>Phase, choice or the installed set changed. Any thread.</summary>
     public event Action? Changed;
+
+    /// <summary><see cref="CleanupModels.ActiveModel"/> over this store's models.</summary>
+    private CleanupModelInfo? FindActive() =>
+        _all.Where(m => m.Bytes <= Model.Bytes && IsInstalled(m)).MaxBy(m => m.Bytes);
 
     public string PathOf(CleanupModelInfo model) => Path.Combine(Directory, model.File);
 
@@ -132,7 +146,7 @@ public sealed class CleanupModelStore : IDisposable
             var installed = IsInstalled(Model);
             if (installed && _phase is CleanupPhase.NotDownloaded or CleanupPhase.Failed) _phase = new CleanupPhase.Ready();
             else if (!installed && _phase is CleanupPhase.Ready) _phase = new CleanupPhase.NotDownloaded();
-            _active = CleanupModels.ActiveModel(Model, IsInstalled);
+            _active = FindActive();
             changed = before != (_phase, _active);
         }
         if (changed) Raise();
@@ -148,7 +162,7 @@ public sealed class CleanupModelStore : IDisposable
             _downloadCts?.Cancel();
             Model = choice;
             _phase = IsInstalled(choice) ? new CleanupPhase.Ready() : new CleanupPhase.NotDownloaded();
-            _active = CleanupModels.ActiveModel(Model, IsInstalled);
+            _active = FindActive();
         }
         Raise();
         return true;
@@ -209,7 +223,7 @@ public sealed class CleanupModelStore : IDisposable
                 TryDelete(PartOf(m));
             }
             _phase = new CleanupPhase.NotDownloaded();
-            _active = CleanupModels.ActiveModel(Model, IsInstalled);
+            _active = FindActive();
         }
         Raise();
     }
@@ -237,7 +251,7 @@ public sealed class CleanupModelStore : IDisposable
         lock (_gate)
         {
             if (model == Model) _phase = end;
-            _active = CleanupModels.ActiveModel(Model, IsInstalled);
+            _active = FindActive();
             if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
         }
         cts.Dispose();
