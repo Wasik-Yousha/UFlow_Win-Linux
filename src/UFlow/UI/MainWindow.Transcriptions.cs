@@ -112,9 +112,14 @@ public sealed partial class MainWindow
     private static string EmptyHint(Settings s)
     {
         var name = s.EffectiveHotkey.DisplayName;
-        return HotkeyMachine.EffectiveMode(s.EffectiveHotkey, s.HotkeyMode) == HotkeyMode.Toggle
-            ? $"Press RECORD, or press {name} anywhere, talk, press it again. Drop a voice note here to transcribe it."
-            : $"Press RECORD, or hold {name} anywhere, talk, let go. Drop a voice note here to transcribe it.";
+        // Avalonia's X11 backend takes no drops from other apps, so only
+        // Windows is told it can drop a file here; the tray menu works on both.
+        var notes = OperatingSystem.IsWindows()
+            ? " Drop a voice note here to transcribe it."
+            : " Voice notes: tray menu → Transcribe Voice Note.";
+        return (HotkeyMachine.EffectiveMode(s.EffectiveHotkey, s.HotkeyMode) == HotkeyMode.Toggle
+            ? $"Press RECORD, or press {name} anywhere, talk, press it again."
+            : $"Press RECORD, or hold {name} anywhere, talk, let go.") + notes;
     }
 
     private Control TranscriptRow(TranscriptEntry e, int index)

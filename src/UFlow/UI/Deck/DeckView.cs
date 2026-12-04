@@ -229,14 +229,24 @@ public sealed class DeckView : Border
                     {
                         // The model number is the running version, so the plate
                         // always says which release this is.
-                        Tok.Text($"UF-{Updater.CurrentVersion}", Tok.T.Hardware, Tok.C.TextSecondary),
-                        Tok.Text("On-device", Tok.T.Plate, Tok.C.TextTertiary),
-                        Tok.Text("Speech transcriber", Tok.T.Plate, Tok.C.TextTertiary),
+                        Fit(Tok.Text($"UF-{Updater.CurrentVersion}", Tok.T.Hardware, Tok.C.TextSecondary)),
+                        Fit(Tok.Text("On-device", Tok.T.Plate, Tok.C.TextTertiary)),
+                        Fit(Tok.Text("Speech transcriber", Tok.T.Plate, Tok.C.TextTertiary)),
                     },
                 },
             },
         };
     }
+
+    /// <summary>A plate line that shrinks rather than clips where the system's
+    /// condensed face runs wider than the Mac's.</summary>
+    private static Control Fit(Control line) => new Viewbox
+    {
+        Stretch = Stretch.Uniform,
+        StretchDirection = StretchDirection.DownOnly,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Child = line,
+    };
 
     /// <summary>The MIC hole with its moulded vent slots, and the logo badge.</summary>
     private Control MicPlate()
@@ -322,6 +332,19 @@ public sealed class DeckView : Border
     }
 
     public void PushLevel(float level) => _meter.PushLevel(level);
+
+    /// <summary>The deck mid-recording, frozen: lamp lit, needle at
+    /// <paramref name="level"/>, counter at <paramref name="elapsed"/>. For
+    /// still images (the Mac's snapshot preview); the live deck runs on
+    /// <see cref="SetPhase"/> and <see cref="PushLevel"/>.</summary>
+    public void ShowPreview(float level, TimeSpan elapsed)
+    {
+        SetPhase(DictationPhase.Recording, DateTimeOffset.UtcNow - elapsed);
+        _tick.Stop();
+        DeckParts.SetLamp(_recLamp, true);
+        _counter.Text = $"{(int)elapsed.TotalMinutes % 100:00}:{elapsed.Seconds:00}";
+        _meter.Snap(level);
+    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {

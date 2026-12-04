@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     private DictionaryKind? _kind;
     private Control _addButton = null!;
     private Control _kindChips = null!;
-    private readonly List<(DictionaryKind? Kind, DeckButton Button)> _kindKeys = [];
+    private Action _restyleKinds = () => { };
 
     /// <summary>The kind filter (also a test hook).</summary>
     public DictionaryKind? KindFilter
@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         set
         {
             _kind = value;
+            _restyleKinds();
             if (_showingDictionary) Refresh();
         }
     }
@@ -64,7 +65,7 @@ public sealed partial class MainWindow
 
     /// <summary>A segmented row of keys set in a well: one lit, the rest flush.</summary>
     private static Control Segmented<T>(IEnumerable<(T Value, string Label, string Name)> options,
-        Func<T> current, Action<T> choose, List<(T, DeckButton)>? keys = null)
+        Func<T> current, Action<T> choose, Action<Action>? restyler = null)
     {
         var grid = new Grid();
         var built = new List<(T Value, DeckButton Button)>();
@@ -94,7 +95,7 @@ public sealed partial class MainWindow
             grid.Children.Add(b);
             built.Add((value, b));
         }
-        keys?.AddRange(built.Select(k => (k.Value, k.Button)));
+        restyler?.Invoke(Restyle);
         Restyle();
 
         void Restyle()
@@ -129,7 +130,7 @@ public sealed partial class MainWindow
             (DictionaryKind.Term, "Words", "kind-term"),
             (DictionaryKind.Fix, "Corrections", "kind-fix"),
             (DictionaryKind.Shortcut, "Shortcuts", "kind-shortcut"),
-        ], () => _kind, k => KindFilter = k);
+        ], () => _kind, k => KindFilter = k, r => _restyleKinds = r);
         _kindChips.Margin = new Thickness(0, 0, 0, Tok.S.S12);
         return _kindChips;
     }
@@ -284,6 +285,7 @@ public sealed partial class MainWindow
             };
             var b = new DeckButton
             {
+                Name = "shortcut-example",
                 Content = face,
                 Sound = Sfx.Add,
                 HorizontalAlignment = HorizontalAlignment.Stretch,

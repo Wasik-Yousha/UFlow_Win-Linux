@@ -927,6 +927,9 @@ public sealed partial class MainWindow : Window
     {
         if (!_updateStrip.IsVisible) return;
         _updateDetail.Text = status;
+        // The updater gave up and opened the download page: hand the strip's
+        // keys back so it can be tried again or put off.
+        if (status.StartsWith("Couldn't", StringComparison.Ordinal)) _updateButtons.IsVisible = true;
     }
 
     private void DismissUpdate()

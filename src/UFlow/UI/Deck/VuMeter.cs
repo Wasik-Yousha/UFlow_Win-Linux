@@ -27,14 +27,6 @@ public sealed class VuMeter : Control
         ("3", 0.48), ("1", 0.58), ("0", 0.66), ("3", 0.82), ("+", 0.97),
     };
 
-    /// <summary>The scale is not linear in dB: these are the printed marks,
-    /// as (dB, position), and the needle is interpolated between them.</summary>
-    private static readonly (double Db, double At)[] DbScale =
-    {
-        (-20, 0.00), (-10, 0.16), (-7, 0.28), (-5, 0.38),
-        (-3, 0.48), (-1, 0.58), (0, 0.66), (3, 0.82),
-    };
-
     private const double RedZone = 0.66;
     private const double SweepDegrees = 52; // each side of centre
 
@@ -58,6 +50,14 @@ public sealed class VuMeter : Control
     /// <summary>Needle falls back to rest when recording stops.</summary>
     public void Rest() => _target = 0;
 
+    /// <summary>Puts the needle straight at a level, skipping the ballistics:
+    /// for still images (the Mac's snapshot preview level).</summary>
+    public void Snap(float level)
+    {
+        _target = _needle = Math.Clamp(level, 0, 1);
+        InvalidateVisual();
+    }
+
     private void Step()
     {
         // One-pole filter per direction: snap up, sag down.
@@ -74,21 +74,22 @@ public sealed class VuMeter : Control
         InvalidateVisual();
     }
 
-    /// <summary>Maps a 0..1 level onto the printed scale position 0..1.</summary>
-    internal static double LevelToScale(double level)
+    /// <summary>
+    /// Maps the capture's 0..1 level onto the sweep exactly as the Mac does:
+    /// the needle reads the chunk's RMS in dBFS, -50 dB at the left stop and
+    /// 0 dBFS at the right. The capture backends report <c>min(1, rms × 4)</c>,
+    /// so the RMS is a quarter of the level.
+    /// </summary>
+    public static double LevelToScale(double level)
     {
-        if (level <= 0.0001) return 0;
-        var db = 20 * Math.Log10(level);
-        if (db <= DbScale[0].Db) return 0;
-        for (var i = 1; i < DbScale.Length; i++)
-        {
-            var (d1, t1) = DbScale[i];
-            if (db > d1) continue;
-            var (d0, t0) = DbScale[i - 1];
-            return t0 + (db - d0) / (d1 - d0) * (t1 - t0);
-        }
-        return DbScale[^1].At;
+        if (level <= 0) return 0;
+        const double floorDb = -50;
+        var rmsDb = 20 * Math.Log10(level / CaptureGain);
+        return Math.Clamp((rmsDb - floorDb) / -floorDb, 0, 1);
     }
+
+    /// <summary>The headroom gain the capture applies before reporting a level.</summary>
+    private const double CaptureGain = 4.0;
 
     public override void Render(DrawingContext ctx)
     {
