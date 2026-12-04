@@ -22,7 +22,7 @@ namespace UFlow.UI;
 /// brushes are baked in when a control is built, and the whole page is a few
 /// dozen controls, so rebuilding is simpler than keeping each one in sync.
 /// </summary>
-public sealed class SettingsView : UserControl
+public sealed partial class SettingsView : UserControl
 {
     private readonly ISettingsHost _host;
     private readonly AppPaths _paths;
@@ -68,6 +68,7 @@ public sealed class SettingsView : UserControl
             if (_lamp is { } l) DeckParts.SetLamp(l, held);
         });
         _host.SettingsChanged += _onSettings;
+        AttachCleanup();
         if (_host.Hotkey is { } hk)
         {
             hk.ChordHeldChanged += _onHeld;
@@ -111,6 +112,7 @@ public sealed class SettingsView : UserControl
             Uninstall(slot);
         }
         _host.SettingsChanged -= _onSettings;
+        DetachCleanup();
         if (_host.Hotkey is { } hk) hk.ChordHeldChanged -= _onHeld;
     }
 
@@ -131,12 +133,15 @@ public sealed class SettingsView : UserControl
         Grid.SetColumn(general, 1);
         rack.Children.Add(general);
 
-        _scroll.Content = new StackPanel
+        var page = new StackPanel
         {
             Spacing = Tok.S.S16,
             Margin = new Thickness(0, Tok.S.S4, 0, Tok.S.S24),
-            Children = { rack, MoreModule(s) },
+            Children = { rack },
         };
+        if (CleanupPanel(s) is { } cleanup) page.Children.Add(cleanup);
+        page.Children.Add(MoreModule(s));
+        _scroll.Content = page;
     }
 
     /// <summary>A recessed module with a silkscreened title, like the deck's.</summary>
@@ -412,6 +417,8 @@ public sealed class SettingsView : UserControl
                 Margin = new Thickness(0, 0, 0, Tok.S.S8),
             };
             columns.Children.Add(Column(
+                CleanupModelRow(),
+                PolishRow(s),
                 Row("Leave out spoken padding", Switch("drop-padding", s.DropPadding,
                     on => _host.UpdateSettings(x => x with { DropPadding = on }))),
                 Row("Format for the app I'm in", Switch("format-for-app", s.FormatForApp,
@@ -451,6 +458,7 @@ public sealed class SettingsView : UserControl
                             }),
                     },
                 },
+                RemoveCleanupButton(),
                 Note(VersionLine, Tok.C.TextTertiary));
             Grid.SetColumn(right, 1);
             columns.Children.Add(right);

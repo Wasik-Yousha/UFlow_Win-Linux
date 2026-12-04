@@ -22,6 +22,10 @@ public interface ISettingsHost
 
     /// <summary>Null when no keyboard listener is running.</summary>
     HotkeyService? Hotkey { get; }
+
+    /// <summary>The on-device clean-up model; null when it isn't available (headless
+    /// tests), and Settings then leaves the Clean-up module out.</summary>
+    UFlow.Core.Cleanup.CleanupService? Cleanup => null;
 }
 
 /// <summary>Settings kept in memory only, with no hotkey listener.</summary>

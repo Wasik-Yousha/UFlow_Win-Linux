@@ -40,6 +40,19 @@ public sealed record Settings
     /// wanted to say that…"). On by default, like the Mac.</summary>
     public bool DropPadding { get; init; } = true;
 
+    /// <summary>Clean-up: "Clean up what I say" with the on-device model. Stored
+    /// on by default like the Mac (<c>cleanup.enabled</c>), but it shows off and
+    /// nothing runs until a clean-up model is installed.</summary>
+    public bool CleanupEnabled { get; init; } = true;
+
+    /// <summary>The chosen clean-up model ("e2b", "e4b", "e12b"); null or one this
+    /// machine's memory doesn't allow: the default for its memory.</summary>
+    public string? CleanupModelId { get; init; }
+
+    /// <summary>Clean-up: "Polish like an editor" (the model may also cut filler,
+    /// padding and abandoned starts). On by default, like the Mac.</summary>
+    public bool PolishCleanup { get; init; } = true;
+
     /// <summary>Clean-up: format for the app I'm in (no closing period in chat,
     /// no line breaks in terminals). On by default, like the Mac.</summary>
     public bool FormatForApp { get; init; } = true;
