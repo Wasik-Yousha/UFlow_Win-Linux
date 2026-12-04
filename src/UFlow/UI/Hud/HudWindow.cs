@@ -57,6 +57,9 @@ public sealed class HudWindow : Window
     private readonly Border _lamp;
     private readonly TextBlock _caption;
     private readonly HudWell _well = new();
+
+    /// <summary>The level well, for tests.</summary>
+    internal HudWell Well => _well;
     private readonly HudClock _clock = new();
     private readonly Border _counter;
     private readonly DispatcherTimer _tick = new();
@@ -268,8 +271,9 @@ public sealed class HudWindow : Window
     {
         base.OnOpened(e);
         ApplyNonActivatingStyles();
-        // The compositor's answer is known only now; re-fit if it changed.
-        if (UpdateSurface()) Fit();
+        // The compositor's answer is known only now, and a window manager may
+        // have placed the window on map: size and place it again.
+        Fit();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -578,7 +582,9 @@ internal sealed class HudWell : Control
     private readonly double[] _target = new double[Count];
     private readonly double[] _shown = new double[Count];
     private readonly double[] _from = new double[Count];
-    private DateTimeOffset _barAt;
+    private DateTimeOffset _barAt;     // when the newest bar landed (sets the cadence)
+    private DateTimeOffset _easeFrom;  // when its ease is taken to have begun
+    private DateTimeOffset _lastReport;
     private double _power;
     private int _samples;
 
@@ -602,7 +608,7 @@ internal sealed class HudWell : Control
         Array.Clear(_target);
         Array.Clear(_shown);
         Array.Clear(_from);
-        _barAt = now;
+        _barAt = _easeFrom = _lastReport = now;
         _power = 0;
         _samples = 0;
         InvalidateVisual();
@@ -611,8 +617,10 @@ internal sealed class HudWell : Control
     /// <summary>
     /// Takes one capture level (linear, 0..1). Once a bar's worth has come in,
     /// shifts that bar in at the right; every bar slot then eases from what it
-    /// showed to its new value along the Mac's 70 ms ease-out, advanced by
-    /// each later report.
+    /// showed to its new value along the Mac's 70 ms ease-out. The ease is
+    /// taken to have started at the previous report, so the report that lands
+    /// a bar already moves it (fully, if reports are 70 ms or more apart) and
+    /// the trace never waits on a report that may not come.
     /// </summary>
     public void Push(float level, DateTimeOffset now)
     {
@@ -626,10 +634,11 @@ internal sealed class HudWell : Control
             _power = 0;
             _samples = 0;
             _barAt = now;
-            // The bar has landed: show the start of its ease straight away.
+            _easeFrom = _lastReport;
         }
+        _lastReport = now;
 
-        var k = EaseOut.Ease(Math.Clamp((now - _barAt).TotalSeconds / Tok.M.Press, 0, 1));
+        var k = EaseOut.Ease(Math.Clamp((now - _easeFrom).TotalSeconds / Tok.M.Press, 0, 1));
         var changed = false;
         for (var i = 0; i < Count; i++)
         {
@@ -640,6 +649,9 @@ internal sealed class HudWell : Control
         }
         if (changed) InvalidateVisual();
     }
+
+    /// <summary>The bar heights as drawn (0..1), oldest first.</summary>
+    internal IReadOnlyList<double> Shown => _shown;
 
     /// <summary>Shows these levels as they are (the transcribing sweep).</summary>
     public void SetLevels(double[] levels)

@@ -85,6 +85,36 @@ public class HudRenderTests
         hud.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(20)]
+    [InlineData(34)]
+    [InlineData(40)]
+    [InlineData(50)]
+    [InlineData(100)]
+    [InlineData(250)]
+    public void TraceFollowsTheLevelAtAnyReportSpacing(int spacingMs)
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var well = new HudWell();
+        well.Reset(now);
+        var expected = HudWindow.ToMeterScale(0.2f);
+        // Two seconds of steady speech, reported at this spacing.
+        for (var t = spacingMs; t <= 2000; t += spacingMs)
+        {
+            now = now.AddMilliseconds(spacingMs);
+            well.Push(0.2f, now);
+        }
+        // The newest bars are up (not stuck on the baseline waiting for a
+        // report that never comes) and settled at the level.
+        Assert.InRange(well.Shown[^1], expected * 0.6, expected + 1e-6);
+        Assert.InRange(well.Shown[^2], expected - 0.01, expected + 0.01);
+        // A bar enters with the first report at least ~100 ms after the last
+        // one, so about the Mac's 10 a second whatever the spacing.
+        var barPeriod = spacingMs * (int)Math.Ceiling(95.0 / spacingMs);
+        var bars = Math.Min(Tok.L.HudBarCount, 2000 / barPeriod);
+        Assert.InRange(well.Shown.Count(v => v > 0.01), bars - 1, Math.Min(Tok.L.HudBarCount, bars + 1));
+    }
+
     [Fact]
     public void LevelMapsOntoTheMacDecibelScale()
     {
