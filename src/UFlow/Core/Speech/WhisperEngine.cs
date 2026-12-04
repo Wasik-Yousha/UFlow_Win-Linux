@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
+using UFlow.Core.Audio;
 using UFlow.Core.Bangla;
 using Whisper.net;
 using Whisper.net.LibraryLoader;
