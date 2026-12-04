@@ -317,8 +317,13 @@ public sealed unsafe class LlamaCleanupModel : ICleanupChatModel, IDisposable
             var tokens = new List<LLamaToken>();
             if (_model!.Vocab.ShouldAddBOS && _model.Vocab.BOS is { } bos) tokens.Add(bos);
             tokens.AddRange(Tokenize(prompt, special: true));
-            var userTokens = Math.Max(1, tokens.Count / 4);
-            return Decode("raw", tokens, CleanupRuntimeDefaults.MaxTokens(userTokens));
+            // The cap counts the dictation: the last user turn's text.
+            var open = prompt.LastIndexOf("<|turn>user\n", StringComparison.Ordinal);
+            var close = open < 0 ? -1 : prompt.IndexOf("<turn|>", open, StringComparison.Ordinal);
+            var user = open < 0 || close < 0 ? prompt : prompt[(open + "<|turn>user\n".Length)..close];
+            var cap = CleanupRuntimeDefaults.MaxTokens(Tokenize(user.Trim(), special: false).Count);
+            // Keyed by everything before that turn, so the shared prefix is reused.
+            return Decode(open < 0 ? "raw" : prompt[..open], tokens, cap);
         }));
     }
 
