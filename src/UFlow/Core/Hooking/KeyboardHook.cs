@@ -52,8 +52,9 @@ public sealed class KeyboardHook : IKeyboardSource
     /// Windows opens the Start menu when Win is let go, and an app's menu bar
     /// when Alt is, if no other key came in between. Holding Win or Alt to
     /// dictate (or a chord whose key was swallowed) looks exactly like that,
-    /// and the menu would then take the paste. Tapping an unassigned key
-    /// (vkE8, AutoHotkey's menu mask) while they're down prevents it.
+    /// and the menu would then take the paste. Tapping vkE8, which Microsoft
+    /// lists as unassigned, while they're down prevents it (AutoHotkey's
+    /// #MenuMaskKey does the same; its docs recommend vkE8 for it).
     /// Off the hook thread: SendInput is not something to do inside the hook.
     /// </summary>
     public void ChordEngaged()

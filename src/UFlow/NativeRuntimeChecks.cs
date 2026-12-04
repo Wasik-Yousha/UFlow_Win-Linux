@@ -31,9 +31,13 @@ internal static class NativeRuntimeChecks
         try
         {
             WhisperNatives.Configure();
-            _ = WhisperFactory.GetRuntimeInfo();
+            var info = WhisperFactory.GetRuntimeInfo();
+            // "from" is the root Whisper.net searches (runtimes/<rid>/ under it).
             var from = RuntimeOptions.LibraryPath is { } p ? Path.GetDirectoryName(p) : "(default search)";
-            pass($"whisper.cpp loads ({RuntimeOptions.LoadedLibrary}) from {from}");
+            if (string.IsNullOrWhiteSpace(info) || RuntimeOptions.LoadedLibrary is null)
+                fail($"whisper.cpp did not load (searched {from})");
+            else
+                pass($"whisper.cpp loads ({RuntimeOptions.LoadedLibrary}) from {from}");
         }
         catch (Exception ex) { fail($"whisper.cpp did not load: {ex.GetType().Name}: {ex.Message}"); }
     }

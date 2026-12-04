@@ -41,8 +41,9 @@ internal static class NativeSearchPath
             //
             // Assembly-scoped, like [DllImport]: it looks in the extraction
             // directory first. A bare-name TryLoad is a plain LoadLibrary that
-            // never looks there, and Windows 10/11 can carry an older
-            // System32\onnxruntime.dll (Windows ML). Loading that one made it
+            // never looks there, and System32 can hold an unrelated
+            // onnxruntime.dll (some drivers, e.g. ELAN fingerprint ones, put
+            // one there; PATH can hold others). Loading that one made it
             // the resident "onnxruntime.dll", and sherpa-onnx-c-api.dll's
             // import then bound to the wrong runtime. Loading ours first makes
             // the import bind to it.
