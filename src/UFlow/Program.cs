@@ -44,14 +44,59 @@ internal static class Program
                 // Captured as well as printed: the log is the artifact users
                 // are asked to send, so the report has to survive in it.
                 var report = new StringWriter();
-                var winOk = WindowsDiagnostics.Run(report);
-                report.WriteLine(winOk ? "Windows diagnostics: OK" : "Windows diagnostics: problems found");
+                var winOk = OperatingSystem.IsWindows()
+                    ? WindowsDiagnostics.Run(report)
+                    : LinuxDiagnostics.Run(report);
+                var os = OperatingSystem.IsWindows() ? "Windows" : "Linux";
+                report.WriteLine(winOk ? $"{os} diagnostics: OK" : $"{os} diagnostics: problems found");
                 Console.WriteLine(report.ToString());
                 Log.Info("selfcheck", "\n" + report);
                 return coreOk && winOk ? 0 : 1;
             }
 
-            var instance = SingleInstance.AcquireOrSignal();
+            var tl = Array.IndexOf(args, "--transcribe-lang");
+            if (tl >= 0)
+            {
+                AttachParentConsole();
+                return DevCommands.TranscribeLangAsync(args.Skip(tl + 1).ToList()).GetAwaiter().GetResult();
+            }
+            var ti = Array.IndexOf(args, "--transcribe");
+            if (ti >= 0)
+            {
+                AttachParentConsole();
+                return DevCommands.TranscribeAsync(args.Skip(ti + 1)).GetAwaiter().GetResult();
+            }
+            var ce = Array.IndexOf(args, "--cleanup-eval");
+            if (ce >= 0)
+            {
+                AttachParentConsole();
+                return CleanupEvalCommand.RunAsync(args.Skip(ce + 1).ToArray()).GetAwaiter().GetResult();
+            }
+            var si = Array.IndexOf(args, "--simulate");
+            if (si >= 0 && si + 1 < args.Length)
+            {
+                AttachParentConsole();
+                return DevCommands.SimulateAsync(args[si + 1]).GetAwaiter().GetResult();
+            }
+            var ri = Array.IndexOf(args, "--record-test");
+            if (ri >= 0)
+            {
+                AttachParentConsole();
+                var secs = ri + 1 < args.Length && double.TryParse(args[ri + 1], out var v) ? v : 5;
+                return DevCommands.RecordTestAsync(secs).GetAwaiter().GetResult();
+            }
+
+            if (args.Contains("--version"))
+            {
+                AttachParentConsole();
+                Console.WriteLine(Platform.Updater.CurrentVersion);
+                return 0;
+            }
+
+            var instance = args.Contains("--after-update")
+                ? SingleInstance.AcquireAfterUpdate(TimeSpan.FromSeconds(10))
+                : SingleInstance.AcquireOrSignal(OpenWith.AudioArgs(args));
+            Platform.Updater.CleanUpAfterUpdate();
             if (!instance.IsPrimary)
                 return 0; // second launch already signaled the primary
 
@@ -59,10 +104,10 @@ internal static class Program
             App.StartupArgs = args;
             Log.Info("app", "single-instance acquired");
 
-            // Contract: runs at login silently. Dev escape hatch via env var.
-            if (OperatingSystem.IsWindows())
-                LoginItem.EnsureEnabledForThisInstall();
-            Log.Info("app", "login item ensured");
+            // Open at login follows the setting (on by default, like the Mac).
+            LoginItem.Apply(Settings.Load(AppPaths.CreateDefault().SettingsFile).OpenAtLogin);
+            OpenWith.Register();
+            Log.Info("app", "login item applied");
 
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
@@ -105,6 +150,11 @@ internal static class Program
         // force-kills the app — exactly what v0.3.2 did.
         if (Interlocked.Exchange(ref _fatalShown, 1) != 0) return;
 
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine($"UFlow: {headline}: {ex?.GetType().Name}: {ex?.Message}\nLog: {LogPath}");
+            return;
+        }
         FatalErrorDialog.Show(headline,
             $"{ex?.GetType().Name ?? "Error"}: {ex?.Message}\n\n" +
             $"Windows: {Environment.OSVersion.VersionString}\n\n" +
@@ -122,6 +172,13 @@ internal static class Program
             .With(new Win32PlatformOptions
             {
                 RenderingMode = new[] { Win32RenderingMode.Software },
+            })
+            .With(new X11PlatformOptions
+            {
+                RenderingMode = new[] { X11RenderingMode.Software },
+                // Tray via StatusNotifierItem (GNOME's AppIndicator extension, KDE).
+                UseDBusMenu = true,
+                WmClass = "uflow",
             })
             .LogToTrace();
 }

@@ -23,6 +23,27 @@ public sealed class TrayService : IDisposable
     private TrayIcons? _icons;
     private StatusToast? _toast;
     private string? _lastShownError;
+    private NativeMenuItem? _updateItem;
+
+    public event Action? VoiceNoteRequested;
+
+    /// <summary>Tray → Language (<see cref="LanguageMenu"/>); set before <see cref="Attach"/>.</summary>
+    public NativeMenuItem? LanguageItem { get; set; }
+    private Action? _installUpdate;
+
+    /// <summary>A newer version is out: menu item + one notice, like the Mac.</summary>
+    public void ShowUpdate(string version, Action install) => Dispatcher.UIThread.Post(() =>
+    {
+        _installUpdate = install;
+        if (_updateItem is not null)
+        {
+            _updateItem.Header = $"Update to UFlow {version}";
+            _updateItem.IsVisible = true;
+        }
+        _toast?.ShowMessage($"UFlow {version} is available. Tray menu → Update to UFlow {version}. Your settings stay.");
+    });
+
+    public void ShowMessage(string message) => Dispatcher.UIThread.Post(() => _toast?.ShowMessage(message));
 
     public TrayService(SessionController session, Action quit, Action openWindow)
     {
@@ -40,9 +61,19 @@ public sealed class TrayService : IDisposable
         var open = new NativeMenuItem("Open UFlow");
         open.Click += (_, _) => _openWindow();
         menu.Items.Add(open);
+        var note = new NativeMenuItem("Transcribe Voice Note…");
+        note.Click += (_, _) => VoiceNoteRequested?.Invoke();
+        menu.Items.Add(note);
+        var pasteLast = new NativeMenuItem("Paste Last Dictation (Ctrl+Alt+V)");
+        pasteLast.Click += (_, _) => _ = _session.RepasteLastAsync();
+        menu.Items.Add(pasteLast);
+        if (LanguageItem is not null) menu.Items.Add(LanguageItem);
         var check = new NativeMenuItem("Check state");
         check.Click += (_, _) => ShowStatus();
         menu.Items.Add(check);
+        _updateItem = new NativeMenuItem("Update now") { IsVisible = false };
+        _updateItem.Click += (_, _) => _installUpdate?.Invoke();
+        menu.Items.Add(_updateItem);
         menu.Items.Add(new NativeMenuItemSeparator());
         var quitItem = new NativeMenuItem("Quit");
         quitItem.Click += (_, _) => _quit();
@@ -93,10 +124,10 @@ public sealed class TrayService : IDisposable
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage($"UFlow · {message}"));
     }
 
-    public void ShowAlreadyRunningNotice()
+    public void ShowAlreadyRunningNotice(string hotkey)
     {
         Dispatcher.UIThread.Post(() =>
-            _toast?.ShowMessage("UFlow is already running — press Right-Ctrl + Y to dictate."));
+            _toast?.ShowMessage($"UFlow is already running — hold {hotkey} to dictate."));
     }
 
     /// <summary>
@@ -104,10 +135,10 @@ public sealed class TrayService : IDisposable
     /// agent is alive, since a tray-only app otherwise looks like "nothing
     /// happened". Still non-activating; auto-dismisses.
     /// </summary>
-    public void ShowWelcome()
+    public void ShowWelcome(string hotkey)
     {
         Dispatcher.UIThread.Post(() => _toast?.ShowMessage(
-            "UFlow is running — press Right-Ctrl + Y anywhere to dictate.\n" +
+            $"UFlow is running — hold {hotkey} anywhere to dictate.\n" +
             "First launch downloads the speech model quietly (see tray tooltip)."));
     }
 

@@ -15,6 +15,7 @@ internal static partial class NativeMethods
     internal const int WmSysKeyDown = 0x0104;
     internal const int WmSysKeyUp = 0x0105;
     internal const uint LlkhfInjected = 0x10;
+    internal const uint LlkhfExtended = 0x01;
     internal const int WmQuit = 0x0012;
     internal const int VkControl = 0x11;
     internal const int VkV = 0x56;
@@ -114,6 +115,17 @@ internal static partial class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetCursorPos(out POINT lpPoint);
 
     [DllImport("user32.dll")]
     internal static extern IntPtr GetWindowLongPtrW(IntPtr hWnd, int nIndex);
@@ -226,10 +238,22 @@ internal static partial class NativeMethods
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GlobalFree(IntPtr hMem);
 
+    /// <summary>OpenClipboard fails while another app has it open (clipboard
+    /// managers, Office, Remote Desktop's rdpclip do, briefly); retry ~150 ms.</summary>
+    private static bool OpenClipboardRetrying()
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            if (OpenClipboard(IntPtr.Zero)) return true;
+            if (attempt >= 9) return false;
+            Thread.Sleep(15);
+        }
+    }
+
     /// <summary>Copies text to the clipboard as CF_UNICODETEXT. Returns success.</summary>
     internal static bool SetClipboardText(string text)
     {
-        if (!OpenClipboard(IntPtr.Zero)) return false;
+        if (!OpenClipboardRetrying()) return false;
         try
         {
             EmptyClipboard();
@@ -262,7 +286,7 @@ internal static partial class NativeMethods
     {
         clipboardHeldPlainText = false;
         if (!IsClipboardFormatAvailable(CfUnicodeText)) return null;
-        if (!OpenClipboard(IntPtr.Zero)) return null;
+        if (!OpenClipboardRetrying()) return null;
         try
         {
             var handle = GetClipboardData(CfUnicodeText);
@@ -337,6 +361,15 @@ internal static partial class NativeMethods
         inputs[3] = KeyInput(VkControl, scanCtl, down: false);
         var sent = SendInput((uint)inputs.Length, inputs, INPUT.Size);
         return sent == inputs.Length;
+    }
+
+    /// <summary>Taps vkE8, a virtual key no layout or app uses, so a Win or
+    /// Alt release that follows doesn't count as a lone tap.</summary>
+    internal static bool SendMenuMask()
+    {
+        const int vkMask = 0xE8;
+        var inputs = new[] { KeyInput(vkMask, 0, down: true), KeyInput(vkMask, 0, down: false) };
+        return SendInput((uint)inputs.Length, inputs, INPUT.Size) == inputs.Length;
     }
 
     private static INPUT KeyInput(int vk, uint scan, bool down) => new()

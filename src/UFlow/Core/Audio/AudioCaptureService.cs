@@ -6,6 +6,10 @@ using UFlow.Core;
 namespace UFlow.Core.Audio;
 
 /// <summary>Raised when no usable microphone exists.</summary>
+/// <summary>A feature can't run on this machine (a missing system runtime);
+/// the message says what to install. Shown to the user as is.</summary>
+public sealed class FeatureUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
 public sealed class MicUnavailableException : Exception
 {
     public MicUnavailableException(string message) : base(message) { }
@@ -16,15 +20,14 @@ public sealed class MicUnavailableException : Exception
 /// the model. Start() is near-instant (the contract's <150 ms bar): the mic
 /// opens immediately; all model work waits until stop.
 /// </summary>
-public sealed class AudioCaptureService : IDisposable
+public sealed class AudioCaptureService : IAudioCapture
 {
     private const int TargetSampleRate = 16000;
 
     private WasapiCapture? _capture;
     private BufferedWaveProvider? _rawBuffer;
     private ISampleProvider? _resampler;
-    private readonly List<float[]> _chunks = new();
-    private long _totalSamples;
+    private readonly SampleBuffer _samples = new();
     private float[] _drainBuf = new float[16000]; // 1 s at target rate
     private DateTime _lastLevelEmit = DateTime.MinValue;
 
@@ -32,6 +35,8 @@ public sealed class AudioCaptureService : IDisposable
     public event Action<float>? LevelChanged;
 
     public bool IsRecording { get; private set; }
+    public int SampleCount => _samples.Count;
+    public float[] Slice(int start, int end) => _samples.Slice(start, end);
 
     public void Start()
     {
@@ -73,8 +78,7 @@ public sealed class AudioCaptureService : IDisposable
             chain = chain.ToMono(); // average channels
         _resampler = new WdlResamplingSampleProvider(chain, TargetSampleRate);
 
-        _chunks.Clear();
-        _totalSamples = 0;
+        _samples.Clear();
 
         _capture.DataAvailable += OnDataAvailable;
         _capture.RecordingStopped += OnRecordingStopped;
@@ -120,22 +124,15 @@ public sealed class AudioCaptureService : IDisposable
 
         IsRecording = false;
 
-        if (_totalSamples == 0)
+        var result = _samples.ToArray();
+        if (result.Length == 0)
         {
             Log.Info("audio", "stopped, empty");
             TeardownCapture();
-            return Array.Empty<float>();
+            return result;
         }
 
-        var result = new float[_totalSamples];
-        var offset = 0;
-        foreach (var chunk in _chunks)
-        {
-            Buffer.BlockCopy(chunk, 0, result, offset * sizeof(float), chunk.Length * sizeof(float));
-            offset += chunk.Length;
-        }
-
-        var seconds = _totalSamples / (double)TargetSampleRate;
+        var seconds = result.Length / (double)TargetSampleRate;
         Log.Info("audio", $"stopped, seconds={seconds:F1}");
         TeardownCapture();
         return result;
@@ -176,8 +173,7 @@ public sealed class AudioCaptureService : IDisposable
 
             var chunk = new float[read];
             Buffer.BlockCopy(_drainBuf, 0, chunk, 0, read * sizeof(float));
-            _chunks.Add(chunk);
-            _totalSamples += read;
+            _samples.Append(chunk);
 
             EmitLevel(chunk);
 

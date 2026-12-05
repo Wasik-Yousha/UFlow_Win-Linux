@@ -1,50 +1,75 @@
 using System.Runtime.InteropServices;
-using System.Threading.Channels;
 using UFlow.Core;
+using UFlow.Platform;
 using UFlow.Win32;
 
 namespace UFlow.Core.Hooking;
 
 /// <summary>
-/// WH_KEYBOARD_LL hook on its own message-pump thread.
+/// WH_KEYBOARD_LL hook on its own message-pump thread (Windows key source).
 ///
-/// Hard rules from the contract, enforced here:
-///  - The hook callback NEVER blocks. It does O(1) state-machine work only and
-///    posts session requests onto a channel; all real work happens elsewhere.
-///  - Only the chord's Y keyDown is ever consumed; every other key — including
-///    all injected input — passes through untouched.
+/// The hook callback NEVER blocks: it maps the key and asks the hotkey
+/// machine, which does O(1) work. Only what the machine says to consume is
+/// swallowed; everything else — including all injected input — passes through.
 /// </summary>
-public sealed class KeyboardHook : IDisposable
+public sealed class KeyboardHook : IKeyboardSource
 {
-    private readonly TriggerStateMachine _machine;
-    private readonly Channel<byte> _toggles; // payload is a TriggerSignal
+    private Func<UKey, bool, bool, HookAction>? _onKey;
     private Thread? _thread;
     private uint _pumpThreadId;
     private IntPtr _hook = IntPtr.Zero;
     private NativeMethods.LowLevelKeyboardProc? _proc; // rooted for the hook's lifetime
     private bool _started;
 
-    /// <summary>One TriggerSignal per chord event, delivered off the hook thread.</summary>
-    public ChannelReader<byte> ToggleReader => _toggles.Reader;
-
-    /// <summary>Raised when the hook could not be installed; the agent stays
-    /// alive and surfaces the reason instead of crashing.</summary>
     public event Action<string>? StartFailed;
 
-    public KeyboardHook(TriggerStateMachine machine)
+    public bool CanSwallow => true;
+
+    public void Start(Func<UKey, bool, bool, HookAction> onKey)
     {
-        _machine = machine;
-        _toggles = Channel.CreateUnbounded<byte>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = true,
-        });
-        machine.ToggleRequested += () => _toggles.Writer.TryWrite((byte)TriggerSignal.Toggle);
-        machine.HoldStarted += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStart);
-        machine.HoldStopped += () => _toggles.Writer.TryWrite((byte)TriggerSignal.HoldStop);
+        _onKey = onKey;
+        Start();
     }
 
-    public void Start()
+    public IReadOnlyCollection<UKey>? PhysicallyUp(IReadOnlyCollection<UKey> keys)
+    {
+        var up = new List<UKey>();
+        foreach (var k in keys)
+        {
+            // Only modifiers can be checked. The other key a chord holds is
+            // the one this hook swallows, and a swallowed key never reaches
+            // the async key state: GetAsyncKeyState calls it up while it is
+            // held, so a hold-mode Ctrl+Space or F9 stopped within 100 ms.
+            if (!UKeys.IsModifier(k)) continue;
+            var vk = VirtualKeys.FromUKey(k);
+            if (vk == 0) continue;
+            if ((NativeMethods.GetAsyncKeyState(vk) & 0x8000) == 0) up.Add(k);
+        }
+        return up;
+    }
+
+    /// <summary>
+    /// Windows opens the Start menu when Win is let go, and an app's menu bar
+    /// when Alt is, if no other key came in between. Holding Win or Alt to
+    /// dictate (or a chord whose key was swallowed) looks exactly like that,
+    /// and the menu would then take the paste. Tapping vkE8, which Microsoft
+    /// lists as unassigned, while they're down prevents it (AutoHotkey's
+    /// #MenuMaskKey does the same; its docs recommend vkE8 for it).
+    /// Off the hook thread: SendInput is not something to do inside the hook.
+    /// </summary>
+    public void ChordEngaged()
+    {
+        if (!IsDown(0xA4) && !IsDown(0xA5) && !IsDown(0x5B) && !IsDown(0x5C)) return; // L/R Alt, L/R Win
+        ThreadPool.UnsafeQueueUserWorkItem(_ =>
+        {
+            try { if (!NativeMethods.SendMenuMask()) Log.Warn("hook", "menu mask not sent"); }
+            catch (Exception ex) { Log.Warn("hook", $"menu mask failed: {ex.GetType().Name}"); }
+        }, null);
+
+        static bool IsDown(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;
+    }
+
+    private void Start()
     {
         if (_started) return;
         _started = true;
@@ -108,21 +133,16 @@ public sealed class KeyboardHook : IDisposable
                 bool injected = (s.Flags & NativeMethods.LlkhfInjected) != 0;
                 int vk = unchecked((int)s.VkCode);
 
-                // Heal stale modifier memory before a trigger event acts on it:
-                // if events were missed (hook timeout, secure desktop), the
-                // physical truth wins. Only consulted on trigger-key events,
-                // so the hot path stays cheap. GetAsyncKeyState reads physical
-                // state and is microseconds-fast; safe inside a LL hook.
-                if (!injected && vk == TriggerStateMachine.VkY && isDown &&
-                    !_machine.IsModifier(vk))
-                {
-                    var modVk = _machine.ModifierVirtualKey;
-                    var physDown = (NativeMethods.GetAsyncKeyState(modVk) & 0x8000) != 0;
-                    if (physDown != _machine.ModifierDown)
-                        _machine.ResyncModifier(physDown);
-                }
-
-                var action = _machine.OnKey(vk, isDown, injected);
+                // AltGr on European layouts arrives as a Left Ctrl that Windows
+                // makes up (scan code 0x21D) plus Right Alt. Left out, so AltGr
+                // isn't taken for Ctrl+Alt (Ctrl+Alt+V re-paste would eat
+                // AltGr+V, which types @ on a Hungarian keyboard) or a Ctrl hold.
+                var key = VirtualKeys.IsAltGrCtrl(vk, s.ScanCode)
+                    ? UKey.None
+                    : VirtualKeys.ToUKey(vk, (s.Flags & NativeMethods.LlkhfExtended) != 0);
+                var action = key == UKey.None || _onKey is null
+                    ? HookAction.PassThrough
+                    : _onKey(key, isDown, injected);
                 if (action == HookAction.Consume)
                     return new IntPtr(1); // swallowed: no other app ever sees it
             }

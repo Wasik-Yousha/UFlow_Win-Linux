@@ -103,7 +103,9 @@ public sealed class ParakeetEngine : IDisposable
                     Joiner = joiner,
                 };
                 config.ModelConfig.Tokens = tokens;
-                config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+                config.ModelConfig.NumThreads = int.TryParse(Environment.GetEnvironmentVariable("UFLOW_THREADS"), out var nt) && nt > 0
+                    ? nt
+                    : Math.Clamp(Environment.ProcessorCount / 2, 1, 4); // measured: more threads are slower on a 20-core i7
                 config.ModelConfig.Debug = 0;
                 config.ModelConfig.Provider = "cpu";
 
@@ -144,6 +146,32 @@ public sealed class ParakeetEngine : IDisposable
                 stream.AcceptWaveform(16000, samples16kMono);
                 recognizer.Decode(stream);
                 return (stream.Result.Text ?? string.Empty).Trim();
+            }, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// As <see cref="DecodeAsync"/>, with the token timings the Bangla modes'
+    /// routing reads (which stretches of speech Parakeet wrote nothing for).
+    /// </summary>
+    public async Task<UFlow.Core.Bangla.EnglishTranscript> DecodeDetailedAsync(float[] samples16kMono, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var recognizer = _recognizer
+                ?? throw new InvalidOperationException("Decode requested before initialization");
+            return await Task.Run(() =>
+            {
+                using var stream = recognizer.CreateStream();
+                stream.AcceptWaveform(16000, samples16kMono);
+                recognizer.Decode(stream);
+                var r = stream.Result;
+                return UFlow.Core.Bangla.LanguageRouter.FromParakeet((r.Text ?? "").Trim(), r.Tokens, r.Timestamps, r.Durations);
             }, ct);
         }
         finally

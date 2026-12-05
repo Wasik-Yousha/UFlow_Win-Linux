@@ -28,6 +28,16 @@ public static class Tok
     public static WindowIcon AppIcon { get; } = new(
         AssetLoader.Open(new Uri("avares://UFlow/Assets/icon.png")));
 
+    /// <summary>The logo mark on the deck's right-hand plate (the Mac's LogoMark).</summary>
+    public static Avalonia.Media.Imaging.Bitmap LogoMark => _logoMark ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/LogoMark.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _logoMark;
+
+    /// <summary>The embossed "UFlow" badge on the deck's brand plate.</summary>
+    public static Avalonia.Media.Imaging.Bitmap NamePlate => _namePlate ??=
+        new(AssetLoader.Open(new Uri("avares://UFlow/Assets/NamePlate.png")));
+    private static Avalonia.Media.Imaging.Bitmap? _namePlate;
+
     private static Color Rgb(uint rgb) =>
         Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
 
@@ -138,8 +148,46 @@ public static class Tok
         };
 
         public static IBrush Chassis => Vertical(C.ChassisTop, C.ChassisBottom);
+        /// <summary>The Mac's <c>.emboss()</c>: a hairline lit from above, so a
+        /// module reads as raised. Use as a BorderBrush.</summary>
+        public static IBrush Emboss => Vertical(C.ChassisEdgeHi, C.ChassisEdgeLo);
+        /// <summary><c>.emboss(inset: true)</c>: the same light, reversed, so a
+        /// well or a pressed key reads as sunk.</summary>
+        public static IBrush EmbossInset => Vertical(C.ChassisEdgeLo, C.ChassisEdgeHi);
         public static IBrush Record => Vertical(C.RecordTop, C.RecordBottom);
         public static IBrush Stop => Vertical(C.StopTop, C.StopBottom);
+
+        /// <summary>The cream meter face, fading slightly toward the bottom
+        /// (the Mac's <c>[meterFace, meterFace.opacity(0.82)]</c>).</summary>
+        public static IBrush Meter
+        {
+            get
+            {
+                var face = ((SolidColorBrush)C.MeterFace).Color;
+                return new LinearGradientBrush
+                {
+                    StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+                    EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+                    GradientStops =
+                    {
+                        new GradientStop(face, 0),
+                        new GradientStop(Color.FromArgb((byte)Math.Round(0.82 * 255), face.R, face.G, face.B), 1),
+                    },
+                };
+            }
+        }
+
+        /// <summary>Sheen across the top of a meter's glass: MeterGlass to clear.</summary>
+        public static IBrush MeterSheen => new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+            EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb((byte)Math.Round(0.16 * 255), 255, 255, 255), 0),
+                new GradientStop(Color.FromArgb(0, 255, 255, 255), 1),
+            },
+        };
     }
 
     // ---------------------------------------------------------------------
@@ -160,7 +208,10 @@ public static class Tok
     public static class F
     {
         public static readonly FontFamily Hardware =
-            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI");
+            new("Bahnschrift SemiCondensed, Bahnschrift Condensed, Bahnschrift, Segoe UI, "
+                // Linux: a narrow grotesque where there is one, so the deck's
+                // silkscreen labels keep the Mac's proportions and don't clip.
+                + "Roboto Condensed, Ubuntu Condensed, Liberation Sans Narrow, Nimbus Sans Narrow, DejaVu Sans Condensed");
         public static readonly FontFamily Ui =
             new("Segoe UI Variable Text, Segoe UI");
     }
@@ -198,6 +249,56 @@ public static class Tok
         public const double LedSegment = 4;
     }
 
+    /// <summary>Shadows and glows (the Mac's Tok.Sh).</summary>
+    public static class Sh
+    {
+        /// <summary>One drop shadow: colour, blur radius and offset, as on the Mac.</summary>
+        public sealed record Style(Color Color, double Radius, double X, double Y)
+        {
+            public BoxShadows ToBoxShadows() => new(new BoxShadow
+            {
+                Color = Color, Blur = Radius, OffsetX = X, OffsetY = Y,
+            });
+
+            public static implicit operator BoxShadows(Style? s) => s is null ? default : s.ToBoxShadows();
+        }
+
+        private static Color Ink(double opacity)
+        {
+            var c = Dyn(0x2B2018, 0x000000);
+            return Color.FromArgb((byte)Math.Round(opacity * 255), c.R, c.G, c.B);
+        }
+
+        /// <summary>List rows and cards.</summary>
+        public static Style Card => new(Ink(0.06), 2, 0, 1);
+        /// <summary>A raised hardware key at rest.</summary>
+        public static Style Raised => new(Ink(0.22), 4, 0, 2);
+        /// <summary>The chassis dropping onto the screen area.</summary>
+        public static Style Deck => new(Ink(0.18), 10, 0, 3);
+        /// <summary>Menus, the add/edit sheet.</summary>
+        public static Style Popover => new(Ink(0.25), 20, 0, 6);
+        /// <summary>Inset depth for wells and pressed keys (an inner shadow).</summary>
+        public const double WellRadius = 3;
+        public static Color WellColor => Ink(0.25);
+
+        public const double LedGlowRadius = 6;
+        public const double LedGlowOpacity = 0.55;
+
+        /// <summary>The halo round a lit LED lamp or switch knob.</summary>
+        public static BoxShadows LedGlow
+        {
+            get
+            {
+                var c = ((SolidColorBrush)C.LedLamp).Color;
+                return new BoxShadows(new BoxShadow
+                {
+                    Blur = LedGlowRadius,
+                    Color = Color.FromArgb((byte)(LedGlowOpacity * 255), c.R, c.G, c.B),
+                });
+            }
+        }
+    }
+
     /// <summary>2pt base grid.</summary>
     public static class S
     {
@@ -227,6 +328,13 @@ public static class Tok
 
     public static class M
     {
+        /// <summary>Key press / level-trace easing: ease-out over 70 ms.</summary>
+        public const double Press = 0.07;
+        /// <summary>Hover and focus changes: ease-out over 140 ms.</summary>
+        public const double Hover = 0.14;
+        /// <summary>The recorder bar's fade in and out (HUDPanel's 0.12 s).</summary>
+        public const double HudFade = 0.12;
+
         /// <summary>REC lamp blink period while recording (seconds).</summary>
         public const double LampBlink = 1.1;
 
@@ -252,13 +360,23 @@ public static class Tok
         public const double FooterHeight = 34;
         public const double RowMinHeight = 44;
         public const double LogoMarkSize = 72;
+        /// <summary>The round speakers either side of the deck.</summary>
+        public const double SpeakerDiameter = 268;
+        /// <summary>The badge carries its own margin; this shifts it left to compensate.</summary>
+        public const double NamePlateNudge = -8;
+        /// <summary>Window content inset left and right: room for the speakers to show.</summary>
+        public const double SideInset = 72;
 
         // The floating recorder bar shown while dictating into another app.
-        public const double HudWidth = 276;
+        /// <summary>Room for the language caption beside a full MM:SS readout.
+        /// (The Mac's older screenshots show the 276 pt bar with a REC caption.)</summary>
+        public const double HudWidth = 300;
         public const double HudHeight = 38;
         public const int HudBarCount = 28;
         public const double HudBarWidth = 2.5;
         public const double HudWaveHeight = 18;
+        /// <summary>Gap between the bar and the bottom of the work area.</summary>
+        public const double HudBottomInset = 32;
     }
 
     /// <summary>
